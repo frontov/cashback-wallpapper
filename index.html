@@ -1756,11 +1756,21 @@
       box-shadow: 0 24px 70px #0007;
     }
     #helpDialog::backdrop { background: #000a; backdrop-filter: blur(7px); }
-    #helpDialog h2 { margin: 0 35px 20px 0; font-size: 22px; letter-spacing: -.03em; }
+    #helpDialog h2 { margin: 0 35px 14px 0; font-size: 22px; letter-spacing: -.03em; }
     #helpDialog ol { margin: 0; padding-left: 22px; }
-    #helpDialog li { margin: 14px 0; padding-left: 4px; font-size: 15px; line-height: 1.45; color: #d3d5db; }
+    #helpDialog li { margin: 12px 0; padding-left: 4px; font-size: 15px; line-height: 1.4; color: #d3d5db; }
     #helpDialog li::marker { color: #ffd18a; font-weight: 700; }
     #helpDialog strong { display: block; color: #fff; margin-bottom: 3px; }
+    #helpDialog .privacy-note {
+      margin: 16px 0 0;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #ffffff08;
+      color: #d3d5db;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    #helpDialog .privacy-note strong { color: #ffd18a; }
     #helpDialog .help-close {
       position: absolute;
       top: 10px;
@@ -2140,11 +2150,17 @@
     <button class="help-close" id="closeHelp" type="button" aria-label="Закрыть подсказки">×</button>
     <h2 id="helpTitle">Как создать обои</h2>
     <ol>
-      <li><strong>Сделайте скриншоты</strong>В приложении банка откройте «Кэшбэк» или «Категории». Снимите экран, где видны названия и проценты.</li>
-      <li><strong>Загрузите скриншоты</strong>Выберите сразу несколько из «Фото». Проверьте ставки и при необходимости исправьте их в списке.</li>
-      <li><strong>Выберите фон</strong>Нажмите «Загрузить свой фон» для фото из галереи или выберите готовый фон ниже.</li>
-      <li><strong>Сохраните обои</strong>Нажмите на экран iPhone для просмотра. Затем скачайте PNG и выберите «Сохранить изображение».</li>
+      <li><strong>Сделайте скриншоты</strong>В приложении банка откройте «Кэшбэк» или «Категории». Снимите экран с названиями и процентами.</li>
+      <li><strong>Загрузите скриншоты</strong>Выберите несколько снимков из «Фото» и проверьте ставки в списке.</li>
+      <li><strong>Выберите фон</strong>Загрузите своё фото или выберите готовый фон ниже.</li>
+      <li><strong>Сохраните обои</strong>Нажмите на экран iPhone для просмотра. Скачайте PNG и выберите «Сохранить изображение».</li>
     </ol>
+    <p class="privacy-note">
+      <strong>Ваши данные остаются на устройстве</strong>
+      CashBaker обрабатывает скриншоты в браузере. Скриншоты, категории и фото фона не отправляются на сервер.
+      Браузер запоминает категории и фон. Их можно удалить кнопкой «Удалить данные с устройства».
+      Статистику посещений собирает Яндекс Метрика.
+    </p>
     <button class="help-start" id="helpStart" type="button" autofocus>Загрузить скриншоты</button>
   </dialog>
 
