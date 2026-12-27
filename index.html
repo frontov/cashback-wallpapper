@@ -2984,6 +2984,11 @@
 
     const FINE_PRINT_RE = /(подробнее|условия|условиях|правила|информаци[яию]|предложени[еяю]|начисля|начислен|лимит|максимальн\w*\s+сумм|минимальн\w*\s+сумм|ежемесячно|в\s+месяц|за\s+месяц|календарн|период|остаток|банк\s+оставляет|не\s+является|распространяется|действует|суммарн|с\s+учетом|в\s+зависимости|подлежит|участник|регистрац|только\s+для|при\s+условии|не\s+более|не\s+менее|например|уточняйте|количество|балл(ов|ы)|рубл(ей|ях|и)|тариф|комисси|кэшбэк\s+начисл|является|начисляется|начисляются|предоставляется|составляет|может\s+(быть|составлять)|могут|будет|будут|доступн|необходим|требуется)/iu;
 
+    function cleanCategoryPrefix(value) {
+      // The icon next to «Супермаркеты» can be read as a separate two-letter token.
+      return value.replace(/^(?:bd|бд|вd|bд)\s+(?=супермаркеты$)/iu, '');
+    }
+
     function normalizeCategory(value) {
       let s = normalizeSpace(value);
       s = s.replace(/^[^\p{L}\p{N}(]+/u, '');
@@ -3003,6 +3008,7 @@
       s = fixMixedLookalikes(s);
       s = fixDigitLookalikes(s);
       s = s.replace(/\s{2,}/g, ' ').trim();
+      s = cleanCategoryPrefix(s);
       if (s && /^[а-яёa-z]/iu.test(s)) s = s.charAt(0).toUpperCase() + s.slice(1);
       return s;
     }
@@ -3393,7 +3399,7 @@
       for (const entry of entries) {
         const taxi = isTaxiCategory(entry);
         if (taxiOnly && !taxi) {
-          map.set(entry.id, entry);
+          map.set(entry.id, { ...entry, category: cleanCategoryPrefix(entry.category) });
           continue;
         }
         const name = taxi ? 'Такси' : normalizeSpace(entry.category).toLowerCase();
