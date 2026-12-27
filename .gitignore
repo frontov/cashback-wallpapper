@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.DS_Store
+IMG_*.PNG
+IMG_*.jpg

@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCashbackText } from '../src/parser/cashback.js';
+import { dedupeEntries } from '../src/domain/categories.js';
+import { formatRate } from '../src/domain/rates.js';
+
+test('Такси объединяется в диапазон только внутри одного банка', () => {
+  const yandex = parseCashbackText('Яндекс Пэй\nКомфорт 3%\nUltima 7%', {});
+  const tbank = parseCashbackText('Т-Банк\n5% Такси', {});
+  const entries = dedupeEntries([...yandex.entries, ...tbank.entries]);
+  assert.deepEqual(
+    entries.map((entry) => [entry.bankId, entry.category, formatRate(entry)]),
+    [
+      ['yandex', 'Такси', '3–7'],
+      ['tbank', 'Такси', '5'],
+    ],
+  );
+});
+
+test('Парсер очищает названия и пропускает системный текст', () => {
+  const { entries } = parseCashbackText('Яндекс Пэй\n10:02\nЯндекс Лавка 2 5%\nО Супермаркеты 7%', {});
+  assert.deepEqual(
+    entries.map((entry) => [entry.category, entry.percent]),
+    [
+      ['Яндекс Лавка', 5],
+      ['Супермаркеты', 7],
+    ],
+  );
+});
+
+test('При восстановлении списка удаляются уровни МТС и ложное название Ozon', () => {
+  const main = { id: '1', bankId: 'mts', category: 'АЗС, парковки, платные дороги', percent: 5 };
+  const entries = dedupeEntries(
+    [
+      main,
+      { id: '2', bankId: 'mts', category: 'Уровне Private', percent: 2 },
+      { id: '3', bankId: 'mts', category: 'Уровне Плюс', percent: 1.25 },
+      { id: '4', bankId: 'ozon', category: 'Kelwut', percent: 7 },
+    ],
+    true,
+  );
+  assert.deepEqual(entries, [main]);
+});
+
+test('Парсер обрабатывает координаты слов из блоков распознавания', () => {
+  const words = ['Т-Банк', '5%', 'Аптеки'].map((text, index) => ({
+    text,
+    confidence: 98,
+    bbox: { x0: 0, x1: 80, y0: index * 40, y1: index * 40 + 20 },
+  }));
+  const blocks = [{ paragraphs: [{ lines: [{ words }] }] }];
+  const { entries } = parseCashbackText('Т-Банк\n5% Аптеки', { blocks });
+  assert.deepEqual(
+    entries.map((entry) => [entry.bankId, entry.category, entry.percent]),
+    [['tbank', 'Аптеки', 5]],
+  );
+});
