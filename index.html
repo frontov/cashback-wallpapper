@@ -2248,11 +2248,11 @@
     const BANK_ORDER = Object.keys(BANKS);
 
     const THEMES = [
-      { id: 'fir', name: 'Хвоя', full: 'Хвойная зима', accent: '#F0D0A0', stageGlow: 'rgba(42, 114, 93, .22)', stageGlow2: 'rgba(197, 142, 81, .10)', lightCard: false, lightPreview: false },
-      { id: 'midnight', name: 'Midnight', full: 'Полночный синий', accent: '#A8C8FF', stageGlow: 'rgba(46, 77, 139, .22)', stageGlow2: 'rgba(70, 90, 158, .10)', lightCard: false, lightPreview: false },
-      { id: 'titanium', name: 'Титан', full: 'Тёмный титан', accent: '#DBC5A6', stageGlow: 'rgba(112, 113, 119, .16)', stageGlow2: 'rgba(158, 136, 107, .07)', lightCard: false, lightPreview: false },
-      { id: 'sand', name: 'Песок', full: 'Кремовый песок', accent: '#E9D4AD', stageGlow: 'rgba(204, 178, 132, .20)', stageGlow2: 'rgba(248, 231, 202, .12)', lightCard: true, lightPreview: true },
-      { id: 'lavender', name: 'Лаванда', full: 'Графит и лаванда', accent: '#D9CFFF', stageGlow: 'rgba(132, 119, 175, .22)', stageGlow2: 'rgba(198, 185, 231, .09)', lightCard: false, lightPreview: false }
+      { id: 'fir', name: 'Хвоя', full: 'Хвойная зима' },
+      { id: 'midnight', name: 'Midnight', full: 'Полночный синий' },
+      { id: 'titanium', name: 'Титан', full: 'Тёмный титан' },
+      { id: 'sand', name: 'Песок', full: 'Кремовый песок' },
+      { id: 'lavender', name: 'Лаванда', full: 'Графит и лаванда' }
     ];
 
     function bankById(id) { return BANKS[id] || BANKS.other; }
@@ -3640,8 +3640,6 @@
       theme: 'fir',
       customImage: null,
       customUrl: null,
-      customIsLight: false,
-      isLightCard: false,
       entriesExpanded: false,
       renderVersion: 0,
       blobVersion: -1,
@@ -3697,7 +3695,7 @@
     const bgCache = makeCanvas(W, H);
     const bgCacheCtx = bgCache.getContext('2d', { alpha: false });
     const blurCache = makeCanvas(322, 699);
-    const blurCacheCtx = blurCache.getContext('2d', { alpha: false });
+    const blurCacheCtx = blurCache.getContext('2d', { alpha: false, willReadFrequently: true });
     let blobTimer = 0;
     let toastTimer = 0;
 
@@ -4040,18 +4038,6 @@
       return { image, url };
     }
 
-    function averageImageLightness(image) {
-      const c = makeCanvas(80, 80);
-      const g = c.getContext('2d', { willReadFrequently: true });
-      drawCover(g, image, 80, 80);
-      const data = g.getImageData(0, 0, 80, 80).data;
-      let sum = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        sum += data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
-      }
-      return sum / (data.length / 4);
-    }
-
     async function applyCustomBackground(file, restoring = false) {
       const { image, url } = await loadImageFile(file);
       if (restoring && (state.theme !== 'custom' || state.customImage)) {
@@ -4069,7 +4055,6 @@
       if (state.customUrl) URL.revokeObjectURL(state.customUrl);
       state.customImage = image;
       state.customUrl = url;
-      state.customIsLight = averageImageLightness(image) > 158;
       selectTheme('custom');
     }
 
@@ -4104,17 +4089,10 @@
         return;
       }
       state.theme = themeId;
-      state.isLightCard = themeId === 'custom' ? state.customIsLight : Boolean(THEMES.find((theme) => theme.id === themeId)?.lightCard);
       saveStoredSettings();
       updateThemeButtons();
       prepareBackground();
-      updateThemeContext();
       scheduleRender();
-    }
-
-    function updateThemeContext() {
-      els.lockUI.classList.toggle('is-light', Boolean(state.theme === 'sand' || (state.theme === 'custom' && state.isLightCard)));
-      updateMeta();
     }
 
     function setLockDate() {
@@ -4462,10 +4440,8 @@
       if (state.theme === 'custom' && state.customImage) {
         bgCacheCtx.clearRect(0, 0, W, H);
         drawCover(bgCacheCtx, state.customImage, W, H);
-        state.isLightCard = state.customIsLight;
       } else {
         drawBackground(bgCacheCtx, W, H, state.theme === 'custom' ? 'fir' : state.theme);
-        state.isLightCard = Boolean(THEMES.find((theme) => theme.id === state.theme)?.lightCard);
       }
       blurCacheCtx.clearRect(0, 0, blurCache.width, blurCache.height);
       try {
@@ -4473,18 +4449,44 @@
       } catch (error) { /* optional */ }
       blurCacheCtx.drawImage(bgCache, 0, 0, blurCache.width, blurCache.height);
       try { blurCacheCtx.filter = 'none'; } catch (error) { /* optional */ }
-      els.lockUI.classList.toggle('is-light', Boolean(state.theme === 'sand' || (state.theme === 'custom' && state.isLightCard)));
+      shadeGlassTexture();
+    }
+
+    // Only the blurred texture inside the card is tinted. Reuse it as the card moves.
+    function shadeGlassTexture() {
+      const { width, height } = blurCache;
+      const texture = blurCacheCtx.getImageData(0, 0, width, height);
+      const pixels = texture.data;
+      let clockLightness = 0;
+      let clockSamples = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+          if (y >= height * .09 && y < height * .23 && x >= width * .2 && x < width * .8) {
+            clockLightness += r * .2126 + g * .7152 + b * .0722;
+            clockSamples++;
+          }
+          // Smoothly compress bright areas, retaining more of the original dark tones.
+          const peak = Math.max(r, g, b);
+          const transmission = .84 / (1 + peak / 98);
+          pixels[i] = 9 + r * transmission;
+          pixels[i + 1] = 11 + g * transmission;
+          pixels[i + 2] = 15 + b * transmission;
+        }
+      }
+      els.lockUI.classList.toggle('is-light', clockLightness / clockSamples > 158);
+      blurCacheCtx.putImageData(texture, 0, 0);
     }
 
     function drawCardBackground(g, layout, x, y) {
-      const darkGlass = state.isLightCard;
       const radius = 62 * layout.u;
       g.save();
-      g.shadowColor = darkGlass ? 'rgba(0,0,0,.42)' : 'rgba(0,0,0,.36)';
+      g.shadowColor = 'rgba(0,0,0,.36)';
       g.shadowBlur = 72 * layout.u;
       g.shadowOffsetY = 25 * layout.u;
       roundedRectPath(g, x, y, layout.cardW, layout.cardH, radius);
-      g.fillStyle = darkGlass ? 'rgba(15,17,21,.8)' : 'rgba(8,13,14,.36)';
+      g.fillStyle = 'rgba(8,13,14,.36)';
       g.fill();
       g.restore();
 
@@ -4498,36 +4500,10 @@
       const sh = (layout.cardH / H) * blurCache.height;
       g.drawImage(blurCache, sx, sy, sw, sh, x, y, layout.cardW, layout.cardH);
 
-      if (darkGlass) {
-        const tint = g.createLinearGradient(x, y, x + layout.cardW, y + layout.cardH);
-        tint.addColorStop(0, 'rgba(23,25,29,.86)');
-        tint.addColorStop(0.48, 'rgba(14,16,20,.82)');
-        tint.addColorStop(1, 'rgba(9,11,14,.76)');
-        g.fillStyle = tint;
-        g.fillRect(x, y, layout.cardW, layout.cardH);
-        const glow = g.createRadialGradient(x + layout.cardW * 0.16, y + layout.cardH * 0.06, 0, x + layout.cardW * 0.16, y + layout.cardH * 0.06, layout.cardW * 0.72);
-        glow.addColorStop(0, 'rgba(255,255,255,.075)');
-        glow.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = glow;
-        g.fillRect(x, y, layout.cardW, layout.cardH);
-      } else {
-        const tint = g.createLinearGradient(x, y, x + layout.cardW, y + layout.cardH);
-        tint.addColorStop(0, 'rgba(255,255,255,.12)');
-        tint.addColorStop(0.36, 'rgba(255,255,255,.045)');
-        tint.addColorStop(1, 'rgba(5,10,10,.16)');
-        g.fillStyle = tint;
-        g.fillRect(x, y, layout.cardW, layout.cardH);
-        const wash = g.createRadialGradient(x + layout.cardW * 0.18, y + layout.cardH * 0.05, 0, x + layout.cardW * 0.18, y + layout.cardH * 0.05, layout.cardW * 0.74);
-        wash.addColorStop(0, 'rgba(255,255,255,.10)');
-        wash.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = wash;
-        g.fillRect(x, y, layout.cardW, layout.cardH);
-      }
-
       const noisePattern = g.createPattern(getGrainTile(), 'repeat');
       if (noisePattern) {
         g.globalCompositeOperation = 'soft-light';
-        g.globalAlpha = darkGlass ? 0.045 : 0.06;
+        g.globalAlpha = 0.045;
         g.fillStyle = noisePattern;
         g.fillRect(x, y, layout.cardW, layout.cardH);
         g.globalCompositeOperation = 'source-over';
@@ -4544,10 +4520,10 @@
       g.restore();
 
       const border = g.createLinearGradient(x, y, x + layout.cardW, y + layout.cardH);
-      border.addColorStop(0, darkGlass ? 'rgba(255,255,255,.46)' : 'rgba(255,255,255,.50)');
-      border.addColorStop(0.38, darkGlass ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.16)');
+      border.addColorStop(0, 'rgba(255,255,255,.46)');
+      border.addColorStop(0.38, 'rgba(255,255,255,.16)');
       border.addColorStop(0.72, 'rgba(255,255,255,.08)');
-      border.addColorStop(1, darkGlass ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.20)');
+      border.addColorStop(1, 'rgba(255,255,255,.22)');
       roundedRectPath(g, x + 0.75, y + 0.75, layout.cardW - 1.5, layout.cardH - 1.5, radius - 0.75);
       g.strokeStyle = border;
       g.lineWidth = 1.5;
@@ -4602,7 +4578,7 @@
       g.fillText('Кэшбэк', cursor, midY + titleFont * 0.03);
       cursor += wMain;
       setFont(g, 500, titleFont);
-      g.fillStyle = 'rgba(255,255,255,.56)';
+      g.fillStyle = 'rgba(255,255,255,.85)';
       g.fillText(' · ' + month, cursor, midY + titleFont * 0.03);
       g.restore();
     }
@@ -4658,7 +4634,7 @@
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       setFont(g, 500, layout.overflowFont);
-      g.fillStyle = 'rgba(255,255,255,.5)';
+      g.fillStyle = 'rgba(255,255,255,.85)';
       g.fillText(fitText(g, label, layout.innerW), centerX, midY);
       g.restore();
     }
@@ -5552,7 +5528,6 @@
       renderThemeGrid();
       prepareBackground();
       state.backgroundReady = true;
-      updateThemeContext();
       renderWallpaper();
       scheduleBlobCache();
       if (document.fonts?.ready) {
