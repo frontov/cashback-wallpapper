@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Кэшбэк">
+  <meta name="apple-mobile-web-app-title" content="CashBaker">
   <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%D0%9A%D1%8D%D1%88%D0%B1%D1%8D%D0%BA%20%C2%B7%20%D0%9E%D0%B1%D0%BE%D0%B8%22%2C%22short_name%22%3A%22%D0%9A%D1%8D%D1%88%D0%B1%D1%8D%D0%BA%22%2C%22start_url%22%3A%22.%2F%22%2C%22scope%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%2306070a%22%2C%22theme_color%22%3A%22%2307080b%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%2527http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%2527%2520viewBox%3D%25270%25200%252064%252064%2527%253E%253Crect%2520width%3D%252764%2527%2520height%3D%252764%2527%2520rx%3D%252718%2527%2520fill%3D%2527%25230b0d10%2527%2F%253E%253Cpath%2520d%3D%2527M32%252011l4.8%252012.2L49%252028l-12.2%25204.8L32%252045l-4.8-12.2L15%252028l12.2-4.8z%2527%2520fill%3D%2527%2523f0e2c9%2527%2F%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
-  <title>Обои с кэшбэком для iPhone</title>
+  <title>CashBaker — Кэшбэк на экране блокировки</title>
   <meta name="description" content="Соберите категории кэшбэка со скриншотов банков и скачайте готовые обои для iPhone в разрешении 1290 × 2796 PNG.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230b0d10'/%3E%3Cpath d='M32 11l4.8 12.2L49 28l-12.2 4.8L32 45l-4.8-12.2L15 28l12.2-4.8z' fill='%23f0e2c9'/%3E%3C/svg%3E">
   <style>
@@ -1429,7 +1429,6 @@
     @media (max-width: 480px) {
       .topbar { padding: 13px 13px 10px; }
       .brand { gap: 9px; }
-      .brand-sub { display: none; }
       .brand-title { font-size: 13.5px; }
       .meta-pill { height: 28px; padding: 0 10px; font-size: 9.5px; }
       .workspace { padding-left: 9px; padding-right: 9px; padding-bottom: 104px; gap: 9px; }
@@ -1786,7 +1785,6 @@
     }
 
     @media (max-width: 380px) {
-      .brand-sub { display: none; }
       .meta-pill { padding: 0 9px; font-size: 9.5px; }
       .panel { padding: 14px; border-radius: 22px; }
       .panel h2 { font-size: 18.5px; }
@@ -1810,6 +1808,7 @@
     [hidden] { display: none !important; }
     .topbar, .workspace { max-width: 1160px; }
     .brand-title { font-size: 19px; font-weight: 600; letter-spacing: -.035em; }
+    .brand-sub { font-size: 13px; letter-spacing: 0; color: #b7b9bf; }
     .brand-mark { width: 32px; height: 32px; border-radius: 10px; background: #27292c; }
     .meta-pill { background: transparent; padding: 0; border: 0; font-size: 12px; color: #a4a6ad; }
     .preview-panel, .panel, .quick-settings, .download-dock {
@@ -1913,7 +1912,8 @@
           </svg>
         </span>
         <div>
-          <p class="brand-title">Обои с кэшбэком</p>
+          <p class="brand-title">CashBaker</p>
+          <div class="brand-sub">Кэшбэк на экране блокировки</div>
         </div>
       </div>
       <div class="topbar-meta">
