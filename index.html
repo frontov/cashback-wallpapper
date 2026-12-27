@@ -1865,8 +1865,24 @@
     .phone-shell { box-shadow: 0 0 0 1px #ffffff38, 0 20px 50px #0005; }
     .preview-stage { padding: 8px 0 18px; }
     .entries-list { max-height: none; }
-    .entry-row { background: #1c1e21; }
-    .ocr-summary { font-size: 13px; }
+    .entry-row { background: #1c1e21; grid-template-columns: 102px minmax(0, 1fr) 34px 68px 44px; }
+    .ocr-summary { font-size: 13px; white-space: pre-line; }
+    .entries-date, #exportNotice { margin: 0 0 10px; font-size: 13px; color: #b7b9bf; }
+    .entries-date.warning, #exportNotice { color: #ffdd91; }
+    #exportNotice { text-align: center; }
+    #clearData { display: block; margin: 16px auto 0; min-height: 44px; }
+    .limit-btn { color: #a7aab2; border: 0; background: transparent; height: 40px; font-size: 13px; }
+    .limit-btn[aria-pressed="true"] { color: #ffdd91; background: #35302a; border-radius: 8px; }
+    .remove-entry { width: 44px; height: 44px; }
+    .pct-input { width: 100%; }
+    @media (max-width: 960px) {
+      .entry-row {
+        grid-template-columns: minmax(0, 1fr) 36px 36px 44px;
+        grid-template-areas: "bank bank bank remove" "cat limit pct pct";
+      }
+      .limit-btn { grid-area: limit; height: 44px; }
+      .pct-field { width: 100%; }
+    }
     .ocr-summary:not(.is-error) { color: #c3c6cd; background: transparent; border: 0; padding: 4px 0; }
     @media (min-width: 961px) {
       .workspace { grid-template-columns: minmax(0, 1fr) 420px; grid-template-areas: "preview sidebar"; gap: 5vw; }
@@ -1877,7 +1893,7 @@
       .quick-grid .slider-head label { white-space: normal; font-size: 12px; }
     }
     @media (max-width: 960px) {
-      .workspace { padding: 0 18px calc(88px + env(safe-area-inset-bottom)); gap: 18px; }
+      .workspace { padding: 0 18px calc(120px + env(safe-area-inset-bottom)); gap: 18px; }
       .sidebar, .sidebar-scroll { display: contents; }
       .upload-panel { order: -1; margin: 0; }
       .preview-panel { order: 0; }
@@ -1907,7 +1923,7 @@
       k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
     })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=115970094', 'ym');
 
-    ym(115970094, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+    ym(115970094, 'init', {ssr:true, webvisor:false, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
   </script>
   <!-- /Yandex.Metrika counter -->
 </head>
@@ -1936,7 +1952,7 @@
       </div>
     </header>
 
-    <main class="workspace">
+    <main class="workspace ym-hide-content">
       <section class="preview-panel" aria-label="Предпросмотр обоев">
         <div class="preview-stage" id="previewStage">
           <div class="phone-shell" id="phoneShell">
@@ -2024,6 +2040,7 @@
               </div>
               <button class="text-btn" type="button" id="clearEntries">Очистить</button>
             </div>
+            <p class="entries-date" id="entriesDate" hidden></p>
             <div class="entries-list" id="entriesList"></div>
             <button class="entries-toggle" type="button" id="entriesToggle" aria-expanded="false" aria-controls="entriesList" hidden>
               <span id="entriesToggleLabel">Показать все</span>
@@ -2042,12 +2059,14 @@
               </div>
             </div>
             <div class="theme-grid" id="themeGrid" role="group" aria-label="Выбор фона"></div>
+            <button class="text-btn" type="button" id="clearData">Удалить данные с устройства</button>
             <input class="sr-only" type="file" id="bgInput" accept="image/png,image/jpeg,image/webp,image/heic,image/heif">
           </section>
 
         </div>
 
         <div class="download-dock">
+          <p id="exportNotice" class="warning" role="status" hidden></p>
           <button class="btn-download" type="button" id="downloadBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11.5"/><path d="M7.2 10.4L12 15.2l4.8-4.8"/><path d="M4 17.5v1.2A2.3 2.3 0 0 0 6.3 21h11.4a2.3 2.3 0 0 0 2.3-2.3v-1.2"/></svg>
             <span id="downloadLabel">Скачать обои (PNG)</span>
@@ -2059,7 +2078,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <div class="modal" id="resultModal" hidden>
+  <div class="modal ym-hide-content" id="resultModal" hidden>
     <div class="modal-backdrop" data-close-modal></div>
     <div class="modal-dialog result-dialog" role="dialog" aria-modal="true" aria-labelledby="resultTitle" aria-describedby="resultText">
       <button class="modal-close" type="button" id="modalClose" aria-label="Закрыть">×</button>
@@ -3062,9 +3081,10 @@
         const item = validMatches[i];
         const before = line.slice(cursor, item.match.index);
         cursor = item.match.index + item.match[0].length;
+        const upTo = /(?:^|[^\p{L}])до\s*$/iu.test(before);
         const candidate = normalizeCategory(before);
         if (!isJunkCategory(candidate)) {
-          pairs.push({ category: candidate, percent: item.value });
+          pairs.push({ category: candidate, percent: item.value, upTo });
           continue;
         }
         if (validMatches.length === 1) {
@@ -3080,22 +3100,22 @@
           const beforeIsNoise = !beforeWords.length || allFiller || (beforeCompact.length <= 2 && beforeWords.length <= 1);
           const onlyGenericFiller = beforeWords.every((word) => /^(до|от|около|всего|максимум|макс|ставка|выгода|доход|итого)$/iu.test(word));
           if (suffixHasPreposition && beforeIsNoise) {
-            pairs.push({ category: after, percent: item.value });
+            pairs.push({ category: after, percent: item.value, upTo });
           } else if (beforeIsNoise && (beforeCompact.length <= 2 || onlyGenericFiller || !beforeWords.length)) {
-            pairs.push({ category: after, percent: item.value });
+            pairs.push({ category: after, percent: item.value, upTo });
           }
         }
       }
 
       const remaining = line.replace(/(\d{1,3}(?:[.,]\d{1,2})?)\s*%/gu, '').trim();
-      const isOnlyPercent = !remaining.replace(/[^\p{L}\p{N}%]/gu, '') && validMatches.length === 1;
+      const isOnlyPercent = !remaining.replace(/^до$/iu, '').replace(/[^\p{L}\p{N}%]/gu, '') && validMatches.length === 1;
       let orphanPercent = null;
       if (!pairs.length && isOnlyPercent) {
         const value = validMatches[0].value;
         const nearEdge = index < 4 || index >= totalLines - 2;
         if (!(value === 100 && nearEdge)) orphanPercent = value;
       }
-      return { pairs, orphanPercent, isOnlyPercent };
+      return { pairs, orphanPercent, isOnlyPercent, upTo: /^до$/iu.test(remaining) };
     }
 
     const PERCENT_CELL_PREFIX_RE = /^(до|от|около|всего|максимум|макс|ставка|кэшбэк|кешбэк)$/iu;
@@ -3152,7 +3172,7 @@
 
     function classifyGridCell(cell) {
       const percent = parsePercentCell(cell.text);
-      if (percent !== null) return { ...cell, kind: 'percent', percent };
+      if (percent !== null) return { ...cell, kind: 'percent', percent, upTo: /(?:^|[^\p{L}])до\s*\d/iu.test(cell.text) };
       const normalized = normalizeOcrText(cell.text);
       if (/%/u.test(normalized)) {
         const extraction = extractPairsFromLine(normalized, 0, 99);
@@ -3161,7 +3181,7 @@
           return {
             ...cell,
             kind: 'pair',
-            pairs: valid.map((pair) => ({ category: normalizeCategory(pair.category), percent: pair.percent }))
+            pairs: valid.map((pair) => ({ category: normalizeCategory(pair.category), percent: pair.percent, upTo: pair.upTo }))
           };
         }
         return { ...cell, kind: 'other' };
@@ -3252,7 +3272,7 @@
         for (const { pct, column } of matchColumns(pctCells, columns)) {
           const category = normalizeCategory(column.raw);
           if (!category || isJunkCategory(category)) continue;
-          columnPairs.push({ category, percent: pct.percent, order: lineIndex, x: pct.x0 });
+          columnPairs.push({ category, percent: pct.percent, upTo: pct.upTo, order: lineIndex, x: pct.x0 });
           added += 1;
         }
         return added;
@@ -3275,7 +3295,7 @@
           if (cell.kind === 'pair') {
             hasPair = true;
             for (const pair of cell.pairs) {
-              directPairs.push({ category: pair.category, percent: pair.percent, order: i, x: cell.x0 });
+              directPairs.push({ category: pair.category, percent: pair.percent, upTo: pair.upTo, order: i, x: cell.x0 });
             }
           } else if (cell.kind === 'percent') {
             pctCells.push(cell);
@@ -3299,7 +3319,7 @@
               if (cells[j].kind === 'category' && !pairedCats.has(j)) { catIndex = j; break; }
             }
             if (catIndex >= 0) {
-              columnPairs.push({ category: cells[catIndex].category, percent: cell.percent, order: i, x: cell.x0 });
+              columnPairs.push({ category: cells[catIndex].category, percent: cell.percent, upTo: cell.upTo, order: i, x: cell.x0 });
               pairedCats.add(catIndex);
               pairedPct.add(ci);
               continue;
@@ -3312,7 +3332,7 @@
             if (rightIndex >= 0) {
               const after = normalizeSuffixCategory(cells[rightIndex].text);
               if (!isJunkCategory(after)) {
-                columnPairs.push({ category: after, percent: cell.percent, order: i, x: cell.x0 });
+                columnPairs.push({ category: after, percent: cell.percent, upTo: cell.upTo, order: i, x: cell.x0 });
                 pairedCats.add(rightIndex);
                 pairedPct.add(ci);
               }
@@ -3348,100 +3368,10 @@
 
       const allPairs = [...columnPairs, ...directPairs]
         .sort((a, b) => a.order - b.order || a.x - b.x)
-        .map(({ category, percent }) => ({ category, percent }));
+        .map(({ category, percent, upTo }) => ({ category, percent, upTo }));
       result.detected = sawMultiPercentLine && allPairs.length > 0;
       result.pairs = result.detected ? allPairs : [];
       return result;
-    }
-
-    // Same-type categories inside one bank: tariff tiers, synonyms and short
-    // variants collapse into a single generic category (the highest percent wins).
-    const CATEGORY_FAMILIES = [
-      {
-        id: 'taxi',
-        canonical: 'Такси',
-        always: true,
-        match: /^(?:(?:яндекс\s+|yandex\s+)?такси|такси\s+(?:комфорт\+?|бизнес(?:\s*класс)?|эконом(?:\s*класс)?|мини|ультима|ultima|премиум(?:\s*класс)?|премьер(?:\s*класс)?|vip|детский)|комфорт\+?|бизнес(?:\s*класс)?|эконом(?:\s*класс)?|мини|ультима|ultima|поездки\s+на\s+такси)$/u
-      },
-      {
-        id: 'cafe',
-        canonical: 'Кафе и рестораны',
-        match: /^(?:кафе|ресторан|рестораны|кафе и рестораны|кафе рестораны|кафе бары и рестораны|кафе бары рестораны|кафе и бары|бары|бары и рестораны|рестораны и бары|рестораны и кафе|фастфуд|фаст фуд|кофейня|кофейни)$/u
-      },
-      {
-        id: 'clothing',
-        canonical: 'Одежда и обувь',
-        match: /^(?:одежда|обувь|одежда и обувь|одежда обувь|одежда и обувь и аксессуары|одежда обувь аксессуары|одежда и аксессуары|обувь и аксессуары)$/u
-      },
-      {
-        id: 'grocery',
-        canonical: 'Супермаркеты',
-        match: /^(?:супермаркет|супермаркеты|гипермаркет|гипермаркеты|продукты|продукты питания|продуктовый магазин|продуктовые магазины)$/u
-      },
-      {
-        id: 'fuel',
-        canonical: 'АЗС',
-        match: /^(?:азс|автозаправочные станции|автозаправки|заправки|топливо|бензин)$/u
-      }
-    ];
-
-    function categoryFamilyLookup(value) {
-      return normalizeCategory(value)
-        .toLowerCase()
-        .replace(/ё/g, 'е')
-        .replace(/\s*\+\s*/g, '+')
-        .replace(/[^\p{L}\p{N}+]+/gu, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
-    function matchCategoryFamily(value) {
-      const lookup = categoryFamilyLookup(value);
-      if (!lookup) return null;
-      for (const family of CATEGORY_FAMILIES) {
-        if (family.match.test(lookup)) return family;
-      }
-      return null;
-    }
-
-    function mergeCategoryFamilies(entries) {
-      const groups = new Map();
-      entries.forEach((entry, index) => {
-        const family = matchCategoryFamily(entry.category);
-        if (!family) return;
-        const key = `${entry.bankId || ''}::${family.id}`;
-        let group = groups.get(key);
-        if (!group) {
-          group = { family, members: [] };
-          groups.set(key, group);
-        }
-        group.members.push({ entry, index });
-      });
-      const replaced = new Map();
-      const suppressed = new Set();
-      for (const { family, members } of groups.values()) {
-        if (!family.always) {
-          const distinct = new Set(members.map(({ entry }) => categoryKey(entry.category)));
-          if (members.length < 2 || distinct.size < 2) continue;
-        }
-        let best = members[0].entry;
-        for (const { entry } of members) {
-          if (Number(entry.percent) > Number(best.percent)) best = entry;
-        }
-        const first = members[0];
-        replaced.set(first.index, {
-          ...best,
-          category: family.canonical,
-          id: first.entry.id || best.id
-        });
-        for (const { index } of members.slice(1)) suppressed.add(index);
-      }
-      const out = [];
-      entries.forEach((entry, index) => {
-        if (replaced.has(index)) out.push(replaced.get(index));
-        else if (!suppressed.has(index)) out.push(entry);
-      });
-      return out;
     }
 
     function isCashbackCategory(entry) {
@@ -3453,25 +3383,22 @@
 
     function dedupeEntries(entries) {
       const map = new Map();
-      let removed = 0;
-      for (const entry of mergeCategoryFamilies(entries)) {
-        const catKey = categoryKey(entry.category);
-        if (!catKey) continue;
-        // Duplicates are merged inside the same bank: the same category name in
-        // two different banks is two independent cashback offers.
-        const key = `${entry.bankId || ''}::${catKey}`;
-        const normalized = { ...entry, category: normalizeCategory(entry.category) };
-        const existing = map.get(key);
-        if (!existing) {
-          map.set(key, normalized);
-        } else {
-          removed += 1;
-          if (Number(normalized.percent) > Number(existing.percent)) {
-            map.set(key, { ...normalized, id: existing.id || normalized.id });
-          }
+      for (const entry of entries) {
+        const name = normalizeSpace(entry.category).toLowerCase();
+        if (!name || !isCashbackCategory(entry)) continue;
+        const key = `${entry.bankId}::${name}`;
+        const previous = map.get(key);
+        if (!previous || entry.percent > previous.percent ||
+            (entry.percent === previous.percent && entry.upTo && !previous.upTo)) {
+          map.set(key, entry);
         }
       }
-      return { entries: Array.from(map.values()), removed };
+      return Array.from(map.values());
+    }
+
+    function sectionLabel(section, category) {
+      return section && categoryKey(category) !== categoryKey(section)
+        ? `${section} · ${category}` : category;
     }
 
     function taxiSectionHeading(line) {
@@ -3530,10 +3457,8 @@
         const extraction = extractPairsFromLine(line, i, lines.length);
         if (extraction.pairs.length) {
           let chosenPairs = extraction.pairs.filter((pair) => !isJunkCategory(pair.category));
-          // Inside a «Кешбэк в Яндекс Такси» section every row is a tariff of
-          // the same service, so all of them become one «Такси» category.
           if (sectionCategory) {
-            chosenPairs = chosenPairs.map((pair) => ({ category: sectionCategory, percent: pair.percent }));
+            chosenPairs = chosenPairs.map(pair => ({ ...pair, category: sectionLabel(sectionCategory, pair.category) }));
           }
           // Rows like «МТС Банк» show a bold title, then a grey description wrapped
           // onto a second line with the percent on the right:
@@ -3554,12 +3479,12 @@
               && nextExtraction.orphanPercent === null
               && !isJunkCategory(normalizeCategory(nextLine));
             if (lastIdx === i - 1 && nextIsContinuation && title.split(/\s+/).length >= 2) {
-              chosenPairs = [{ category: title, percent: chosenPairs[0].percent }];
+              chosenPairs = [{ ...chosenPairs[0], category: title }];
               skipLineIdx = i + 1;
             }
           }
           for (const pair of chosenPairs) {
-            pairs.push({ category: pair.category, percent: pair.percent });
+            pairs.push(pair);
           }
           resetPendingCats();
           pendingPercent = null;
@@ -3576,12 +3501,16 @@
               }
             }
             if (!isJunkCategory(category)) {
-              pairs.push({ category: sectionCategory || normalizeCategory(category), percent: extraction.orphanPercent });
+              pairs.push({
+                category: sectionLabel(sectionCategory, normalizeCategory(category)),
+                percent: extraction.orphanPercent,
+                upTo: extraction.upTo
+              });
             }
             resetPendingCats();
             pendingPercent = null;
           } else if (pendingPercent === null) {
-            pendingPercent = extraction.orphanPercent;
+            pendingPercent = { percent: extraction.orphanPercent, upTo: extraction.upTo };
           }
           continue;
         }
@@ -3597,7 +3526,7 @@
         const standalone = normalizeCategory(line);
         if (isJunkCategory(standalone)) continue;
         if (pendingPercent !== null) {
-          pairs.push({ category: sectionCategory || standalone, percent: pendingPercent });
+          pairs.push({ category: sectionLabel(sectionCategory, standalone), ...pendingPercent });
           pendingPercent = null;
           resetPendingCats();
         } else {
@@ -3612,27 +3541,13 @@
 
       const grid = extractGridPairsFromOcr(data);
       const finalPairs = grid.detected ? grid.pairs : pairs;
-      const familyMerged = mergeCategoryFamilies(finalPairs.map((pair) => ({
+      const entries = dedupeEntries(finalPairs.map(pair => ({
         id: uid(),
         bankId: bank.id,
-        category: pair.category,
+        category: normalizeCategory(pair.category),
         percent: pair.percent,
-        demo: false
+        upTo: Boolean(pair.upTo)
       })));
-      const unique = new Map();
-      for (const entry of familyMerged) {
-        const key = categoryKey(entry.category);
-        if (!key) continue;
-        const current = unique.get(key);
-        if (!current || Number(entry.percent) > Number(current.percent)) {
-          unique.set(key, { ...entry, id: current ? current.id : entry.id });
-        }
-      }
-
-      const entries = Array.from(unique.values()).filter(isCashbackCategory).map((entry) => ({
-        ...entry,
-        category: normalizeCategory(entry.category)
-      }));
 
       return {
         bank,
@@ -3748,7 +3663,11 @@
           && typeof entry.category === 'string' && entry.category.trim()
           && Number.isFinite(entry.percent) && entry.percent > 0 && entry.percent <= 100
           && isCashbackCategory(entry))
-          .map(entry => ({ ...entry, id: uid() }));
+          .map(entry => ({
+            ...entry, id: uid(), upTo: entry.upTo === true,
+            updatedAt: Number.isFinite(entry.updatedAt) && entry.updatedAt > 0 && entry.updatedAt <= Date.now()
+              ? entry.updatedAt : null
+          }));
       } catch (error) {
         console.warn('Не удалось прочитать категории', error);
       }
@@ -3757,7 +3676,7 @@
     function saveEntries() {
       try {
         const entries = state.entries.filter(entry => entry.category.trim())
-          .map(({ bankId, category, percent }) => ({ bankId, category, percent }));
+          .map(({ bankId, category, percent, upTo, updatedAt }) => ({ bankId, category, percent, upTo, updatedAt }));
         localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
       } catch (error) {
         showToast('Не удалось сохранить категории в браузере', true);
@@ -3772,9 +3691,10 @@
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;
-          const tx = db.transaction('backgrounds', file ? 'readwrite' : 'readonly');
+          const tx = db.transaction('backgrounds', file === undefined ? 'readonly' : 'readwrite');
           const store = tx.objectStore('backgrounds');
-          const operation = file ? store.put(file, 'custom') : store.get('custom');
+          const operation = file === null ? store.delete('custom')
+            : file ? store.put(file, 'custom') : store.get('custom');
           db.close();
           tx.oncomplete = () => resolve(operation.result);
           tx.onabort = () => reject(tx.error);
@@ -3792,8 +3712,22 @@
 
     function updateMeta() {
       els.entryCount.textContent = String(state.entries.length);
+      const dates = state.entries.filter(entry => entry.category.trim()).map(entry => entry.updatedAt || 0);
+      const oldest = dates.length ? Math.min(...dates) : 0;
+      const date = oldest ? new Date(oldest) : null;
+      const now = new Date();
+      const stale = date && (date.getMonth() !== now.getMonth() || date.getFullYear() !== now.getFullYear());
+      const status = $('#entriesDate');
+      status.hidden = !dates.length;
+      status.textContent = !date ? 'Дата обновления неизвестна. Проверьте ставки.'
+        : `Самая ранняя запись · ${date.toLocaleDateString('ru-RU')}${stale ? ' · Проверьте ставки' : ''}`;
+      status.classList.toggle('warning', !date || Boolean(stale));
+      const hidden = state.lastRender?.layout.hiddenCount || 0;
+      const notice = $('#exportNotice');
+      notice.hidden = !hidden;
+      notice.textContent = hidden ? `На обои не поместятся ${hidden} ${pluralCategories(hidden)}` : '';
       els.clearEntries.hidden = !state.entries.length;
-      els.downloadBtn.disabled = state.downloading || !state.entries.some(entry => entry.category.trim());
+      els.downloadBtn.disabled = state.downloading || ocrBusy || state.loadingBackground || !state.entries.some(entry => entry.category.trim());
     }
 
     function pluralBanks(n) {
@@ -3827,9 +3761,10 @@
         els.entriesList.innerHTML = state.entries.map((entry) => `
           <div class="entry-row" data-id="${entry.id}">
             ${bankSelectMarkup(entry)}
-            <input class="cat-input" type="text" value="${escapeHtml(entry.category)}" placeholder="Категория" aria-label="Категория кэшбэка" autocomplete="off" spellcheck="false">
+            <input class="cat-input ym-disable-keys" type="text" value="${escapeHtml(entry.category)}" placeholder="Категория" aria-label="Категория кэшбэка" autocomplete="off" spellcheck="false">
+            <button type="button" class="limit-btn" aria-pressed="${Boolean(entry.upTo)}" aria-label="До указанного процента">до</button>
             <label class="pct-field" aria-label="Процент кэшбэка">
-              <input class="pct-input" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" value="${escapeHtml(entry.percent)}" aria-label="Процент">
+              <input class="pct-input ym-disable-keys" type="number" inputmode="decimal" min="0.01" max="100" step="0.01" value="${escapeHtml(entry.percent)}" aria-label="Процент">
               <span>%</span>
             </label>
             <button class="remove-entry" type="button" aria-label="Удалить категорию ${escapeHtml(entry.category || '')}">
@@ -3864,7 +3799,7 @@
         const raw = event.target.value.replace(',', '.');
         const value = Number(raw);
         if (raw !== '' && Number.isFinite(value) && value > 0 && value <= 100) {
-          entry.percent = Math.round(value * 100) / 100;
+          entry.percent = clamp(Math.round(value * 100) / 100, 0.01, 100);
           saveEntries();
           scheduleRender();
         }
@@ -3886,7 +3821,7 @@
         if (!Number.isFinite(value) || value <= 0) {
           event.target.value = entry.percent;
         } else {
-          entry.percent = clamp(Math.round(value * 100) / 100, 0.1, 100);
+          entry.percent = clamp(Math.round(value * 100) / 100, 0.01, 100);
           event.target.value = entry.percent;
           saveEntries();
           scheduleRender();
@@ -3905,6 +3840,15 @@
     }, true);
 
     els.entriesList.addEventListener('click', (event) => {
+      const limit = event.target.closest('.limit-btn');
+      if (limit) {
+        const entry = state.entries.find(item => item.id === limit.closest('.entry-row').dataset.id);
+        entry.upTo = !entry.upTo;
+        limit.setAttribute('aria-pressed', String(entry.upTo));
+        saveEntries();
+        scheduleRender();
+        return;
+      }
       const remove = event.target.closest('.remove-entry');
       if (!remove) return;
       const row = remove.closest('.entry-row');
@@ -3926,6 +3870,33 @@
       showToast('Список очищен');
     });
 
+    $('#clearData').addEventListener('click', async () => {
+      if (ocrBusy || state.downloading || state.loadingBackground) {
+        showToast('Дождитесь завершения обработки');
+        return;
+      }
+      if (!window.confirm('Удалить все категории, загруженный фон и настройки этого браузера?')) return;
+      try {
+        await storedBackground(null);
+        localStorage.removeItem(ENTRIES_KEY);
+        if (state.customUrl) URL.revokeObjectURL(state.customUrl);
+        state.customUrl = null;
+        state.customImage = null;
+        state.entries = [];
+        state.settings = { ...DEFAULT_SETTINGS };
+        state.cachedBlob = null;
+        state.blobVersion = -1;
+        els.ocrSummary.hidden = true;
+        updateSettingsUI();
+        renderEntries();
+        selectTheme('fir', false);
+        localStorage.removeItem(STORAGE_KEY);
+        showToast('Данные удалены');
+      } catch (error) {
+        showToast('Не удалось удалить данные из браузера', true);
+      }
+    });
+
     els.entriesToggle.addEventListener('click', () => {
       state.entriesExpanded = !state.entriesExpanded;
       renderEntries();
@@ -3934,7 +3905,7 @@
     els.addEntry.addEventListener('click', () => {
       const usedBanks = new Set(state.entries.map((entry) => entry.bankId));
       const preferred = ['tbank', 'sber', 'yandex', 'ozon'].find((id) => !usedBanks.has(id)) || state.entries[0]?.bankId || 'other';
-      const entry = { id: uid(), bankId: preferred, category: '', percent: 5, demo: false };
+      const entry = { id: uid(), bankId: preferred, category: '', percent: 5, updatedAt: Date.now() };
       state.entries.push(entry);
       state.entriesExpanded = true;
       renderEntries();
@@ -4087,22 +4058,27 @@
     els.bgInput.addEventListener('change', async () => {
       const file = els.bgInput.files?.[0];
       els.bgInput.value = '';
-      if (!file) return;
+      if (!file || state.loadingBackground) return;
+      state.loadingBackground = true;
+      updateMeta();
       try {
         await applyCustomBackground(file);
         showToast('Свой фон сохранён');
       } catch (error) {
         showToast(error.message || 'Не удалось сохранить фон', true);
+      } finally {
+        state.loadingBackground = false;
+        updateMeta();
       }
     });
 
-    function selectTheme(themeId) {
+    function selectTheme(themeId, persist = true) {
       if (themeId === 'custom' && !state.customImage) {
         els.bgInput.click();
         return;
       }
       state.theme = themeId;
-      saveStoredSettings();
+      if (persist) saveStoredSettings();
       updateThemeButtons();
       prepareBackground();
       scheduleRender();
@@ -4314,9 +4290,9 @@
       return Array.from(groups.values());
     }
 
-    const MAX_CARD_H = H - 320;
-    const MONTHS_RU = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-
+    const SAFE_TOP = 650;
+    const SAFE_BOTTOM = H - 225;
+    const MAX_CARD_H = SAFE_BOTTOM - SAFE_TOP;
     function buildLayout(fontScale) {
       const u = clamp(state.settings.size, 50, 100) / 100;
       const compact = 0.5 + 0.5 * clamp(fontScale, 0, 1);
@@ -4327,7 +4303,7 @@
       const totalEntries = groups.reduce((sum, group) => sum + group.entries.length, 0);
 
 
-      // Header: «✦ Кэшбэк · Декабрь»
+      // Header
       const padTop = 52 * u * compact;
       const headerTitleFont = 37 * u * fontScale;
       const headerTitleH = headerTitleFont * 1.28;
@@ -4348,9 +4324,9 @@
 
       const rates = new Map();
       for (const entry of state.entries.filter(item => item.category.trim())) {
-        const key = categoryKey(entry.category);
+        const key = normalizeSpace(entry.category).toLowerCase();
         if (!rates.has(key)) rates.set(key, new Set());
-        rates.get(key).add(displayPercent(entry));
+        if (!entry.upTo) rates.get(key).add(displayPercent(entry));
       }
       const main = [];
       const wide = [];
@@ -4358,11 +4334,13 @@
         const rows = group.entries.map(entry => {
           const category = displayCategory(entry);
           const percent = displayPercent(entry);
-          const options = rates.get(categoryKey(entry.category));
-          const best = options.size > 1 && percent === Math.max(...options);
-          const pctW = measurePercent(ctx, percent, pctFont);
+          const options = rates.get(normalizeSpace(entry.category).toLowerCase());
+          const best = !entry.upTo && options.size > 1 && percent === Math.max(...options);
+          const prefix = entry.upTo ? 'до ' : '';
+          const prefixWidth = measureText(ctx, prefix, 500, catFont);
+          const pctW = measurePercent(ctx, percent, pctFont) + prefixWidth;
           setFont(ctx, 500, catFont);
-          return { category, percent, best, pctW, width: ctx.measureText(category).width + pctW + pctGap };
+          return { category, percent, best, pctW, prefix, width: ctx.measureText(category).width + pctW + pctGap };
         });
         const block = { ...group, rows };
         if (main.length < 4 && rows.every(row => row.width <= colW)) main.push(block);
@@ -4558,14 +4536,11 @@
       const midY = top + layout.headerTitleH / 2;
       const titleFont = layout.headerTitleFont;
       const accent = '#fff';
-      const month = MONTHS_RU[new Date().getMonth()] || '';
+      const title = 'Кэшбэк';
       const starSize = titleFont * 0.72;
       const starGap = titleFont * 0.34;
       setFont(g, 650, titleFont);
-      const wMain = g.measureText('Кэшбэк').width;
-      setFont(g, 500, titleFont);
-      const wRest = g.measureText(' · ' + month).width;
-      const totalW = starSize + starGap + wMain + wRest;
+      const totalW = starSize + starGap + g.measureText(title).width;
       let cursor = centerX - totalW / 2;
 
       const cx = cursor + starSize / 2;
@@ -4588,11 +4563,7 @@
       g.textBaseline = 'middle';
       setFont(g, 650, titleFont);
       g.fillStyle = 'rgba(255,255,255,.95)';
-      g.fillText('Кэшбэк', cursor, midY + titleFont * 0.03);
-      cursor += wMain;
-      setFont(g, 500, titleFont);
-      g.fillStyle = 'rgba(255,255,255,.85)';
-      g.fillText(' · ' + month, cursor, midY + titleFont * 0.03);
+      g.fillText(title, cursor, midY + titleFont * 0.03);
       g.restore();
     }
 
@@ -4630,6 +4601,7 @@
             g.fillStyle = 'rgba(255,255,255,.92)';
             const available = width - row.pctW - layout.pctGap;
             g.fillText(ellipsizeText(g, row.category, available), start, mid);
+            if (row.prefix) g.fillText(row.prefix, start + width - row.pctW, mid);
             drawPercentRight(g, row.percent, start + width, mid - layout.pctFont * .52,
               layout.pctFont, row.best ? '#ffdd91' : '#fff');
           });
@@ -4666,15 +4638,8 @@
         state.backgroundReady = true;
       }
       const { layout, autoFit } = chooseLayout();
-      const margin = 130;
-      const maxTop = H - layout.cardH - margin;
-      let cardY;
-      if (maxTop <= margin) {
-        cardY = Math.max(48, (H - layout.cardH) / 2);
-      } else {
-        cardY = margin + (maxTop - margin) * (clamp(state.settings.position, 0, 100) / 100);
-      }
-      cardY = Math.round(cardY);
+      const freeSpace = Math.max(0, MAX_CARD_H - layout.cardH);
+      const cardY = Math.round(SAFE_TOP + freeSpace * clamp(state.settings.position, 0, 100) / 100);
       const cardX = Math.round((W - layout.cardW) / 2);
       ctx.clearRect(0, 0, W, H);
       ctx.drawImage(bgCache, 0, 0, W, H);
@@ -4760,15 +4725,21 @@
         if (existing) existing.remove();
         const script = document.createElement('script');
         script.src = src;
+        script.crossOrigin = 'anonymous';
+        script.integrity = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
         script.async = true;
+        const fail = () => {
+          clearTimeout(timer);
+          script.remove();
+          reject(new Error(`Не удалось загрузить ${src}`));
+        };
+        const timer = setTimeout(fail, 20000);
         script.addEventListener('load', () => {
+          clearTimeout(timer);
           script.dataset.loaded = 'true';
           resolve();
         }, { once: true });
-        script.addEventListener('error', () => {
-          script.remove();
-          reject(new Error(`Не удалось загрузить ${src}`));
-        }, { once: true });
+        script.addEventListener('error', fail, { once: true });
         document.head.appendChild(script);
       });
     }
@@ -4800,6 +4771,7 @@
 
     function setOcrUiBusy(busy) {
       ocrBusy = busy;
+      updateMeta();
       els.dropzone.setAttribute('aria-busy', String(busy));
       els.ocrProgress.hidden = !busy;
       if (busy) {
@@ -4849,22 +4821,40 @@
       updateOcrProgress(ocrInitProgress, ocrStageLabel(status), 'Первый запуск может занять несколько минут.');
     }
 
+    async function startWorker(Tesseract, options) {
+      let timer;
+      let expired = false;
+      const failure = new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Превышено время ожидания')), 60000);
+        options.errorHandler = reject;
+      });
+      const starting = Promise.resolve()
+        .then(() => Tesseract.createWorker('rus+eng', 1, options))
+        .then(worker => {
+          if (expired) worker.terminate();
+          return worker;
+        });
+      try {
+        return await Promise.race([starting, failure]);
+      } finally {
+        clearTimeout(timer);
+        expired = true;
+      }
+    }
+
     async function getOcrWorker() {
       if (ocrWorker) return ocrWorker;
       if (ocrWorkerPromise) return ocrWorkerPromise;
       ocrWorkerPromise = (async () => {
         const Tesseract = await ensureTesseract();
         updateOcrProgress(2, 'Подготовка', 'Первый запуск может занять несколько минут.');
-        const options = {
-          logger: handleOcrLog,
-          errorHandler: (error) => console.warn('Tesseract', error)
-        };
+        const options = { logger: handleOcrLog };
         let worker;
         try {
-          worker = await Tesseract.createWorker('rus+eng', 1, options);
+          worker = await startWorker(Tesseract, { ...options });
         } catch (error) {
           console.warn('Повторная инициализация OCR через резервный CDN', error);
-          worker = await Tesseract.createWorker('rus+eng', 1, {
+          worker = await startWorker(Tesseract, {
             ...options,
             workerPath: 'https://unpkg.com/tesseract.js@5.1.1/dist/worker.min.js',
             corePath: 'https://unpkg.com/tesseract.js-core@5.1.1',
@@ -5215,21 +5205,9 @@
     }
 
     function mergeParsedResults(primary, secondary) {
-      const map = new Map();
-      for (const entry of [...primary.entries, ...secondary.entries]) {
-        const key = categoryKey(entry.category);
-        if (!key) continue;
-        const existing = map.get(key);
-        if (!existing) {
-          map.set(key, entry);
-        } else if (Number(entry.percent) > Number(existing.percent)) {
-          map.set(key, { ...entry, id: existing.id });
-        }
-      }
-      const merged = Array.from(map.values());
       return {
         ...primary,
-        entries: merged,
+        entries: dedupeEntries([...primary.entries, ...secondary.entries]),
         text: `${primary.text}\n${secondary.text}`,
         lines: primary.lines.concat(secondary.lines || []),
         passes: (primary.passes || 1) + 1
@@ -5252,7 +5230,7 @@
       ocrFileIndex = 0;
       ocrInitProgress = 0;
       updateOcrProgress(1, 'Подготавливаем скриншоты', 'Первый запуск может занять несколько минут.');
-      let failed = 0;
+      const reports = [];
       const allParsed = [];
       try {
         const worker = await getOcrWorker();
@@ -5286,10 +5264,12 @@
               updateOcrProgress(22 + (i / files.length) * 74, `Уточняем банк · файл ${i + 1} из ${files.length}`, 'Проверяем логотип банка на скриншоте.');
               parsed = await rescueBankFromTiltedBrand(worker, prepared, parsed);
             }
-            allParsed.push(...parsed.entries.filter(isCashbackCategory));
+            const accepted = parsed.entries.filter(isCashbackCategory);
+            allParsed.push(...accepted);
+            reports.push(`${i + 1}. ${parsed.bank.name} · ${accepted.length || 'Нет категорий'}`);
             updateOcrProgress(22 + ((i + 1) / files.length) * 74, `Файл ${i + 1} из ${files.length} обработан`, 'Проверяем категории и проценты.');
           } catch (error) {
-            failed += 1;
+            reports.push(`${i + 1}. Не удалось обработать`);
             console.warn('OCR файла', file.name, error);
           } finally {
             if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -5304,7 +5284,23 @@
           return;
         }
 
-        state.entries = dedupeEntries([...state.entries, ...allParsed]).entries;
+        const incoming = dedupeEntries(allParsed);
+        const banksToUpdate = new Set(incoming.map(entry => entry.bankId));
+        const affected = [...banksToUpdate].filter(id => state.entries.some(entry => entry.bankId === id));
+        if (affected.length) {
+          const names = affected.map(id => bankById(id).name).join(', ');
+          const confirmed = window.confirm(`Заменить категории для ${names}? Старые ставки и ручные правки этих банков будут удалены. Если скриншоты неполные, нажмите «Отмена».`);
+          if (!confirmed) {
+            els.ocrSummary.hidden = false;
+            els.ocrSummary.textContent = 'Импорт отменён. Список сохранён.';
+            return;
+          }
+        }
+        const updatedAt = Date.now();
+        state.entries = [
+          ...state.entries.filter(entry => !banksToUpdate.has(entry.bankId)),
+          ...incoming.map(entry => ({ ...entry, updatedAt }))
+        ];
         saveEntries();
         state.entriesExpanded = false;
         renderEntries();
@@ -5314,8 +5310,7 @@
         els.ocrSummary.classList.remove('is-error');
         const banks = new Set(state.entries.map(entry => entry.bankId)).size;
         const count = state.entries.length;
-        const warning = failed ? ` Ошибка обработки: ${failed}.` : '';
-        els.ocrSummary.textContent = `${count} ${pluralCategories(count)} · ${banks} ${pluralBanks(banks)}. Проверьте список.${warning}`;
+        els.ocrSummary.textContent = [`${count} ${pluralCategories(count)} · ${banks} ${pluralBanks(banks)}. Проверьте список.`, ...reports].join('\n');
       } catch (error) {
         console.error(error);
         updateOcrProgress(100, 'Ошибка распознавания', '');
@@ -5324,8 +5319,7 @@
         els.ocrSummary.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5M12 16.2v.1"/></svg><span>${'Не удалось обработать скриншоты'}. Проверьте соединение и попробуйте ещё раз.</span>`;
         showToast('Распознавание недоступно. Попробуйте ещё раз', true);
       } finally {
-        ocrBusy = false;
-        els.dropzone.setAttribute('aria-busy', 'false');
+        setOcrUiBusy(false);
       }
     }
 
@@ -5454,23 +5448,23 @@
 
     function resetDownloadState() {
       state.downloading = false;
-      els.downloadBtn.disabled = state.downloading || !state.entries.some(entry => entry.category.trim());
+      updateMeta();
       els.downloadBtn.removeAttribute('aria-busy');
       els.downloadLabel.textContent = 'Скачать обои (PNG)';
     }
 
     async function handleDownload(trigger = els.downloadBtn) {
-      if (state.downloading) return;
+      if (state.downloading || ocrBusy || state.loadingBackground) return;
       state.downloading = true;
       els.downloadBtn.disabled = true;
       els.downloadBtn.setAttribute('aria-busy', 'true');
       els.downloadLabel.textContent = 'Готовим PNG…';
       try {
         flushRender();
+        const hidden = state.lastRender.layout.hiddenCount;
+        if (hidden && !window.confirm(`Не поместились ${hidden} ${pluralCategories(hidden)}. Скачать обои без них?`)) return;
         let blob = state.cachedBlob && state.blobVersion === state.renderVersion ? state.cachedBlob : null;
         if (!blob) blob = await ensureBlob();
-        state.cachedBlob = blob;
-        state.blobVersion = state.renderVersion;
         const file = makePngFile(blob);
         const mobile = isMobileLike();
         const shareSupported = mobile && canShareFile(file);
@@ -5534,7 +5528,13 @@
     function init() {
       loadStoredSettings();
       loadStoredEntries();
-      if (state.theme === 'custom') restoreBackground();
+      if (state.theme === 'custom') {
+        state.loadingBackground = true;
+        restoreBackground().finally(() => {
+          state.loadingBackground = false;
+          updateMeta();
+        });
+      }
       updateSettingsUI();
       setLockDate();
       renderEntries();
