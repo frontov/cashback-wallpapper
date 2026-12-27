@@ -1875,7 +1875,13 @@
     .limit-btn[aria-pressed="true"] { color: #ffdd91; background: #35302a; border-radius: 8px; }
     .remove-entry { width: 44px; height: 44px; }
     .pct-input { width: 100%; }
+    .entry-row.has-range { grid-template-columns: 102px minmax(0, 1fr) 120px 44px; }
+    .limit-btn:disabled { display: none; }
     @media (max-width: 960px) {
+      .entry-row.has-range {
+        grid-template-columns: minmax(0, 1fr) 32px 50px 44px;
+        grid-template-areas: "bank bank bank remove" "cat pct pct pct";
+      }
       .entry-row {
         grid-template-columns: minmax(0, 1fr) 36px 36px 44px;
         grid-template-areas: "bank bank bank remove" "cat limit pct pct";
@@ -2309,10 +2315,20 @@
       }
     }
 
-    function formatPercent(value) {
-      const n = Number(value);
-      if (!Number.isFinite(n)) return '0%';
-      return Number.isInteger(n) ? `${n}%` : `${String(n).replace('.', ',')}%`;
+    function formatRate(entry) {
+      const upper = String(entry.percent).replace('.', ',');
+      if (!(entry.minPercent > 0 && entry.minPercent < entry.percent)) return upper;
+      return `${String(entry.minPercent).replace('.', ',')}–${upper}`;
+    }
+
+    function parseRateInput(value, allowRange) {
+      const parts = value.trim().split(/\s*[-–—]\s*/u);
+      if (parts.length > (allowRange ? 2 : 1)) return null;
+      const rates = parts.map(parsePercentValue);
+      if (rates.some(rate => !rate)) return null;
+      const percent = Math.max(...rates);
+      const lower = Math.min(...rates);
+      return { percent, minPercent: lower < percent ? lower : undefined };
     }
 
     function formatBytes(bytes) {
@@ -3071,13 +3087,15 @@
       return Math.round(n * 100) / 100;
     }
 
+    const RATE_PATTERN = /(?:(\d{1,3}(?:[.,]\d{1,2})?)\s*[-–—]\s*)?(\d{1,3}(?:[.,]\d{1,2})?)\s*%/gu;
+
     function extractPairsFromLine(line, index, totalLines) {
-      const matches = Array.from(line.matchAll(/(\d{1,3}(?:[.,]\d{1,2})?)\s*%/gu));
+      const matches = Array.from(line.matchAll(RATE_PATTERN));
       if (!matches.length) return { pairs: [], orphanPercent: null, isOnlyPercent: false };
       const validMatches = [];
       for (const match of matches) {
-        const value = parsePercentValue(match[1]);
-        if (value !== null) validMatches.push({ match, value });
+        const rate = parseRateInput(match[0].replace('%', ''), true);
+        if (rate) validMatches.push({ match, value: rate.percent, minPercent: rate.minPercent });
       }
       if (!validMatches.length) return { pairs: [], orphanPercent: null, isOnlyPercent: false };
 
@@ -3090,7 +3108,7 @@
         const upTo = /(?:^|[^\p{L}])до\s*$/iu.test(before);
         const candidate = normalizeCategory(before);
         if (!isJunkCategory(candidate)) {
-          pairs.push({ category: candidate, percent: item.value, upTo });
+          pairs.push({ category: candidate, percent: item.value, minPercent: item.minPercent, upTo });
           continue;
         }
         if (validMatches.length === 1) {
@@ -3106,14 +3124,14 @@
           const beforeIsNoise = !beforeWords.length || allFiller || (beforeCompact.length <= 2 && beforeWords.length <= 1);
           const onlyGenericFiller = beforeWords.every((word) => /^(до|от|около|всего|максимум|макс|ставка|выгода|доход|итого)$/iu.test(word));
           if (suffixHasPreposition && beforeIsNoise) {
-            pairs.push({ category: after, percent: item.value, upTo });
+            pairs.push({ category: after, percent: item.value, minPercent: item.minPercent, upTo });
           } else if (beforeIsNoise && (beforeCompact.length <= 2 || onlyGenericFiller || !beforeWords.length)) {
-            pairs.push({ category: after, percent: item.value, upTo });
+            pairs.push({ category: after, percent: item.value, minPercent: item.minPercent, upTo });
           }
         }
       }
 
-      const remaining = line.replace(/(\d{1,3}(?:[.,]\d{1,2})?)\s*%/gu, '').trim();
+      const remaining = line.replace(RATE_PATTERN, '').trim();
       const isOnlyPercent = !remaining.replace(/^до$/iu, '').replace(/[^\p{L}\p{N}%]/gu, '') && validMatches.length === 1;
       let orphanPercent = null;
       if (!pairs.length && isOnlyPercent) {
@@ -3121,7 +3139,7 @@
         const nearEdge = index < 4 || index >= totalLines - 2;
         if (!(value === 100 && nearEdge)) orphanPercent = value;
       }
-      return { pairs, orphanPercent, isOnlyPercent, upTo: /^до$/iu.test(remaining) };
+      return { pairs, orphanPercent, isOnlyPercent, minPercent: validMatches[0].minPercent, upTo: /^до$/iu.test(remaining) };
     }
 
     const PERCENT_CELL_PREFIX_RE = /^(до|от|около|всего|максимум|макс|ставка|кэшбэк|кешбэк)$/iu;
@@ -3129,17 +3147,17 @@
     function parsePercentCell(text) {
       const cleaned = normalizeOcrText(text).trim();
       if (!cleaned) return null;
-      const matches = Array.from(cleaned.matchAll(/(\d{1,3}(?:[.,]\d{1,2})?)\s*%/gu));
+      const matches = Array.from(cleaned.matchAll(RATE_PATTERN));
       if (matches.length !== 1) return null;
-      const value = parsePercentValue(matches[0][1]);
-      if (value === null) return null;
+      const rate = parseRateInput(matches[0][0].replace('%', ''), true);
+      if (!rate) return null;
       const restParts = cleaned
-        .replace(/(\d{1,3}(?:[.,]\d{1,2})?)\s*%/gu, ' ')
+        .replace(RATE_PATTERN, ' ')
         .split(/\s+/)
         .map((token) => token.replace(/[^\p{L}]/gu, ''))
         .filter(Boolean);
       if (restParts.some((token) => !PERCENT_CELL_PREFIX_RE.test(token))) return null;
-      return value;
+      return rate;
     }
 
     function splitLineIntoCells(line) {
@@ -3177,8 +3195,8 @@
     }
 
     function classifyGridCell(cell) {
-      const percent = parsePercentCell(cell.text);
-      if (percent !== null) return { ...cell, kind: 'percent', percent, upTo: /(?:^|[^\p{L}])до\s*\d/iu.test(cell.text) };
+      const rate = parsePercentCell(cell.text);
+      if (rate) return { ...cell, kind: 'percent', ...rate, upTo: /(?:^|[^\p{L}])до\s*\d/iu.test(cell.text) };
       const normalized = normalizeOcrText(cell.text);
       if (/%/u.test(normalized)) {
         const extraction = extractPairsFromLine(normalized, 0, 99);
@@ -3187,7 +3205,7 @@
           return {
             ...cell,
             kind: 'pair',
-            pairs: valid.map((pair) => ({ category: normalizeCategory(pair.category), percent: pair.percent, upTo: pair.upTo }))
+            pairs: valid.map(pair => ({ ...pair, category: normalizeCategory(pair.category) }))
           };
         }
         return { ...cell, kind: 'other' };
@@ -3278,7 +3296,7 @@
         for (const { pct, column } of matchColumns(pctCells, columns)) {
           const category = normalizeCategory(column.raw);
           if (!category || isJunkCategory(category)) continue;
-          columnPairs.push({ category, percent: pct.percent, upTo: pct.upTo, order: lineIndex, x: pct.x0 });
+          columnPairs.push({ category, percent: pct.percent, minPercent: pct.minPercent, upTo: pct.upTo, order: lineIndex, x: pct.x0 });
           added += 1;
         }
         return added;
@@ -3301,7 +3319,7 @@
           if (cell.kind === 'pair') {
             hasPair = true;
             for (const pair of cell.pairs) {
-              directPairs.push({ category: pair.category, percent: pair.percent, upTo: pair.upTo, order: i, x: cell.x0 });
+              directPairs.push({ ...pair, order: i, x: cell.x0 });
             }
           } else if (cell.kind === 'percent') {
             pctCells.push(cell);
@@ -3325,7 +3343,7 @@
               if (cells[j].kind === 'category' && !pairedCats.has(j)) { catIndex = j; break; }
             }
             if (catIndex >= 0) {
-              columnPairs.push({ category: cells[catIndex].category, percent: cell.percent, upTo: cell.upTo, order: i, x: cell.x0 });
+              columnPairs.push({ category: cells[catIndex].category, percent: cell.percent, minPercent: cell.minPercent, upTo: cell.upTo, order: i, x: cell.x0 });
               pairedCats.add(catIndex);
               pairedPct.add(ci);
               continue;
@@ -3338,7 +3356,7 @@
             if (rightIndex >= 0) {
               const after = normalizeSuffixCategory(cells[rightIndex].text);
               if (!isJunkCategory(after)) {
-                columnPairs.push({ category: after, percent: cell.percent, upTo: cell.upTo, order: i, x: cell.x0 });
+                columnPairs.push({ category: after, percent: cell.percent, minPercent: cell.minPercent, upTo: cell.upTo, order: i, x: cell.x0 });
                 pairedCats.add(rightIndex);
                 pairedPct.add(ci);
               }
@@ -3374,7 +3392,7 @@
 
       const allPairs = [...columnPairs, ...directPairs]
         .sort((a, b) => a.order - b.order || a.x - b.x)
-        .map(({ category, percent, upTo }) => ({ category, percent, upTo }));
+        .map(({ category, percent, minPercent, upTo }) => ({ category, percent, minPercent, upTo }));
       result.detected = sawMultiPercentLine && allPairs.length > 0;
       result.pairs = result.detected ? allPairs : [];
       return result;
@@ -3406,9 +3424,20 @@
         if (!name || !isCashbackCategory(entry)) continue;
         const key = `${entry.bankId}::${name}`;
         const previous = map.get(key);
+        if (taxi) {
+          const upper = Math.max(previous?.percent ?? entry.percent, entry.percent);
+          const lower = Math.min(previous?.minPercent ?? previous?.percent ?? entry.percent,
+            entry.minPercent ?? entry.percent);
+          const upTo = Boolean(previous?.upTo || entry.upTo);
+          map.set(key, {
+            ...entry, category: 'Такси', percent: upper, upTo,
+            minPercent: !upTo && lower < upper ? lower : undefined
+          });
+          continue;
+        }
         if (!previous || entry.percent > previous.percent ||
             (entry.percent === previous.percent && entry.upTo && !previous.upTo)) {
-          map.set(key, taxi ? { ...entry, category: 'Такси' } : entry);
+          map.set(key, { ...entry, minPercent: undefined });
         }
       }
       return Array.from(map.values());
@@ -3522,13 +3551,14 @@
               pairs.push({
                 category: sectionLabel(sectionCategory, normalizeCategory(category)),
                 percent: extraction.orphanPercent,
+                minPercent: extraction.minPercent,
                 upTo: extraction.upTo
               });
             }
             resetPendingCats();
             pendingPercent = null;
           } else if (pendingPercent === null) {
-            pendingPercent = { percent: extraction.orphanPercent, upTo: extraction.upTo };
+            pendingPercent = { percent: extraction.orphanPercent, minPercent: extraction.minPercent, upTo: extraction.upTo };
           }
           continue;
         }
@@ -3564,6 +3594,7 @@
         bankId: bank.id,
         category: normalizeCategory(pair.category),
         percent: pair.percent,
+        minPercent: pair.minPercent,
         upTo: Boolean(pair.upTo)
       })));
 
@@ -3683,6 +3714,8 @@
           && isCashbackCategory(entry))
           .map(entry => ({
             ...entry, id: uid(), upTo: entry.upTo === true,
+            minPercent: isTaxiCategory(entry) && !entry.upTo && Number.isFinite(entry.minPercent)
+              && entry.minPercent > 0 && entry.minPercent < entry.percent ? entry.minPercent : undefined,
             updatedAt: Number.isFinite(entry.updatedAt) && entry.updatedAt > 0 && entry.updatedAt <= Date.now()
               ? entry.updatedAt : null
           }));
@@ -3699,7 +3732,7 @@
     function saveEntries() {
       try {
         const entries = state.entries.filter(entry => entry.category.trim())
-          .map(({ bankId, category, percent, upTo, updatedAt }) => ({ bankId, category, percent, upTo, updatedAt }));
+          .map(({ bankId, category, percent, minPercent, upTo, updatedAt }) => ({ bankId, category, percent, minPercent, upTo, updatedAt }));
         localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
       } catch (error) {
         showToast('Не удалось сохранить категории в браузере', true);
@@ -3782,12 +3815,13 @@
         els.entriesList.innerHTML = '';
       } else {
         els.entriesList.innerHTML = state.entries.map((entry) => `
-          <div class="entry-row" data-id="${entry.id}">
+          <div class="entry-row${entry.minPercent ? ' has-range' : ''}" data-id="${entry.id}">
             ${bankSelectMarkup(entry)}
             <input class="cat-input ym-disable-keys" type="text" value="${escapeHtml(entry.category)}" placeholder="Категория" aria-label="Категория кэшбэка" autocomplete="off" spellcheck="false">
-            <button type="button" class="limit-btn" aria-pressed="${Boolean(entry.upTo)}" aria-label="До указанного процента">до</button>
+            <button type="button" class="limit-btn" ${entry.minPercent ? 'disabled' : ''} aria-pressed="${Boolean(entry.upTo)}" aria-label="До указанного процента">до</button>
             <label class="pct-field" aria-label="Процент кэшбэка">
-              <input class="pct-input ym-disable-keys" type="number" inputmode="decimal" min="0.01" max="100" step="0.01" value="${escapeHtml(entry.percent)}" aria-label="Процент">
+              <input class="pct-input ym-disable-keys" type="text" inputmode="${isTaxiCategory(entry) ? 'text' : 'decimal'}"
+                value="${escapeHtml(formatRate(entry))}" aria-label="${isTaxiCategory(entry) ? 'Процент или диапазон, например 3–7' : 'Процент'}">
               <span>%</span>
             </label>
             <button class="remove-entry" type="button" aria-label="Удалить категорию ${escapeHtml(entry.category || '')}">
@@ -3815,17 +3849,28 @@
       if (!entry) return;
       if (event.target.classList.contains('cat-input')) {
         entry.category = event.target.value;
+        const taxi = isTaxiCategory(entry);
+        row.querySelector('.pct-input').inputMode = taxi ? 'text' : 'decimal';
+        if (!taxi && entry.minPercent) {
+          entry.minPercent = undefined;
+          row.querySelector('.pct-input').value = formatRate(entry);
+          row.querySelector('.limit-btn').disabled = false;
+          row.classList.remove('has-range');
+        }
         saveEntries();
         scheduleRender();
         updateMeta();
       } else if (event.target.classList.contains('pct-input')) {
-        const raw = event.target.value.replace(',', '.');
-        const value = Number(raw);
-        if (raw !== '' && Number.isFinite(value) && value > 0 && value <= 100) {
-          entry.percent = clamp(Math.round(value * 100) / 100, 0.01, 100);
-          saveEntries();
-          scheduleRender();
-        }
+        const rate = parseRateInput(event.target.value, isTaxiCategory(entry));
+        if (!rate) return;
+        Object.assign(entry, rate);
+        if (entry.minPercent) entry.upTo = false;
+        const limit = row.querySelector('.limit-btn');
+        limit.disabled = Boolean(entry.minPercent);
+        limit.setAttribute('aria-pressed', String(Boolean(entry.upTo)));
+        row.classList.toggle('has-range', Boolean(entry.minPercent));
+        saveEntries();
+        scheduleRender();
       }
     });
 
@@ -3840,15 +3885,7 @@
         renderEntries();
         scheduleRender();
       } else if (event.target.classList.contains('pct-input')) {
-        const value = Number(String(event.target.value).replace(',', '.'));
-        if (!Number.isFinite(value) || value <= 0) {
-          event.target.value = entry.percent;
-        } else {
-          entry.percent = clamp(Math.round(value * 100) / 100, 0.01, 100);
-          event.target.value = entry.percent;
-          saveEntries();
-          scheduleRender();
-        }
+        event.target.value = formatRate(entry);
       }
     });
 
@@ -4248,13 +4285,9 @@
       g.restore();
     }
 
-    function percentParts(value) {
-      const text = formatPercent(value);
-      return { number: text.replace('%', ''), symbol: '%' };
-    }
-
     function measurePercent(g, value, size) {
-      const { number, symbol } = percentParts(value);
+      const number = value;
+      const symbol = '%';
       const symSize = size * 0.67;
       const numberWidth = measureText(g, number, 600, size);
       const symbolWidth = measureText(g, symbol, 500, symSize);
@@ -4262,7 +4295,8 @@
     }
 
     function drawPercentLeft(g, value, x, y, size, color) {
-      const { number, symbol } = percentParts(value);
+      const number = value;
+      const symbol = '%';
       const symSize = size * 0.67;
       const numberWidth = measureText(g, number, 600, size);
       const symbolWidth = measureText(g, symbol, 500, symSize);
@@ -4295,11 +4329,6 @@
 
     function displayCategory(entry) {
       return normalizeSpace(entry.category) || 'Новая категория';
-    }
-
-    function displayPercent(entry) {
-      const n = Number(entry.percent);
-      return clamp(Number.isFinite(n) ? n : 0, 0, 100);
     }
 
     function buildBankGroups() {
@@ -4349,16 +4378,17 @@
       for (const entry of state.entries.filter(item => item.category.trim())) {
         const key = normalizeSpace(entry.category).toLowerCase();
         if (!rates.has(key)) rates.set(key, new Set());
-        if (!entry.upTo) rates.get(key).add(displayPercent(entry));
+        if (!entry.upTo) rates.get(key).add(entry.percent);
       }
       const main = [];
       const wide = [];
       for (const group of groups) {
         const rows = group.entries.map(entry => {
           const category = displayCategory(entry);
-          const percent = displayPercent(entry);
+          const percent = formatRate(entry);
           const options = rates.get(normalizeSpace(entry.category).toLowerCase());
-          const best = !entry.upTo && options.size > 1 && percent === Math.max(...options);
+          const best = !entry.upTo && !entry.minPercent && options.size > 1
+            && entry.percent === Math.max(...options);
           const prefix = entry.upTo ? 'до ' : '';
           const prefixWidth = measureText(ctx, prefix, 500, catFont);
           const pctW = measurePercent(ctx, percent, pctFont) + prefixWidth;
