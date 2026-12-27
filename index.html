@@ -3381,16 +3381,28 @@
         && !/^(?:private|приват|топ|top|плюс|plus)$/u.test(label);
     }
 
-    function dedupeEntries(entries) {
+    function isTaxiCategory(entry) {
+      const label = categoryKey(entry.category);
+      return /^(?:(?:яндекс|yandex) )?такси(?: |$)/u.test(label)
+        || label === 'поездки на такси'
+        || (entry.bankId === 'yandex' && /^(?:комфорт(?: plus)?|ультима|ultima)$/u.test(label));
+    }
+
+    function dedupeEntries(entries, taxiOnly = false) {
       const map = new Map();
       for (const entry of entries) {
-        const name = normalizeSpace(entry.category).toLowerCase();
+        const taxi = isTaxiCategory(entry);
+        if (taxiOnly && !taxi) {
+          map.set(entry.id, entry);
+          continue;
+        }
+        const name = taxi ? 'Такси' : normalizeSpace(entry.category).toLowerCase();
         if (!name || !isCashbackCategory(entry)) continue;
         const key = `${entry.bankId}::${name}`;
         const previous = map.get(key);
         if (!previous || entry.percent > previous.percent ||
             (entry.percent === previous.percent && entry.upTo && !previous.upTo)) {
-          map.set(key, entry);
+          map.set(key, taxi ? { ...entry, category: 'Такси' } : entry);
         }
       }
       return Array.from(map.values());
@@ -3659,7 +3671,7 @@
       try {
         const entries = JSON.parse(localStorage.getItem(ENTRIES_KEY));
         if (!Array.isArray(entries)) return;
-        state.entries = entries.filter(entry => entry && BANK_ORDER.includes(entry.bankId)
+        const restored = entries.filter(entry => entry && BANK_ORDER.includes(entry.bankId)
           && typeof entry.category === 'string' && entry.category.trim()
           && Number.isFinite(entry.percent) && entry.percent > 0 && entry.percent <= 100
           && isCashbackCategory(entry))
@@ -3668,6 +3680,11 @@
             updatedAt: Number.isFinite(entry.updatedAt) && entry.updatedAt > 0 && entry.updatedAt <= Date.now()
               ? entry.updatedAt : null
           }));
+        state.entries = dedupeEntries(restored, true);
+        if (state.entries.length !== restored.length ||
+            state.entries.some((entry, index) => entry.category !== restored[index].category)) {
+          saveEntries();
+        }
       } catch (error) {
         console.warn('Не удалось прочитать категории', error);
       }
