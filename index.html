@@ -2082,6 +2082,7 @@
     const W = 1290;
     const H = 2796;
     const STORAGE_KEY = 'cashbackWallpaper.settings.v1';
+    const ENTRIES_KEY = 'cashbackWallpaper.entries.v1';
     const FONT_STACK = 'system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
     const $ = (sel, root = document) => root.querySelector(sel);
     const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -2286,14 +2287,6 @@
       if (!Number.isFinite(bytes) || bytes <= 0) return '';
       if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} КБ`;
       return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} МБ`;
-    }
-
-    function debounce(fn, wait) {
-      let timer = 0;
-      return function debounced(...args) {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => fn.apply(this, args), wait);
-      };
     }
 
     /* BACKGROUNDS */
@@ -3438,6 +3431,13 @@
       return out;
     }
 
+    function isCashbackCategory(entry) {
+      if (entry.bankId !== 'mts') return true;
+      const label = categoryKey(entry.category);
+      return !/(?:^| )уровн(?:е|я|и|ей|ем|ю|ь)(?: |$)/u.test(label)
+        && !/^(?:private|приват|топ|top|плюс|plus)$/u.test(label);
+    }
+
     function dedupeEntries(entries) {
       const map = new Map();
       let removed = 0;
@@ -3616,7 +3616,7 @@
         }
       }
 
-      const entries = Array.from(unique.values()).map((entry) => ({
+      const entries = Array.from(unique.values()).filter(isCashbackCategory).map((entry) => ({
         ...entry,
         category: normalizeCategory(entry.category)
       }));
@@ -3713,22 +3713,63 @@
         state.settings.size = clamp(state.settings.size, 50, 100);
         state.settings.position = clamp(state.settings.position, 0, 100);
         state.settings.font = clamp(state.settings.font, 50, 200);
-        if (data.theme && THEMES.some((theme) => theme.id === data.theme)) state.theme = data.theme;
+        if (data.theme === 'custom' || THEMES.some(theme => theme.id === data.theme)) {
+          state.theme = data.theme;
+        }
       } catch (error) {
         console.warn('Не удалось прочитать настройки', error);
       }
     }
 
-    const saveStoredSettings = debounce(() => {
+    function saveStoredSettings() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          ...state.settings,
-          theme: state.theme === 'custom' ? undefined : state.theme
-        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state.settings, theme: state.theme }));
       } catch (error) {
         console.warn('Не удалось сохранить настройки', error);
       }
-    }, 120);
+    }
+
+    function loadStoredEntries() {
+      try {
+        const entries = JSON.parse(localStorage.getItem(ENTRIES_KEY));
+        if (!Array.isArray(entries)) return;
+        state.entries = entries.filter(entry => entry && BANK_ORDER.includes(entry.bankId)
+          && typeof entry.category === 'string' && entry.category.trim()
+          && Number.isFinite(entry.percent) && entry.percent > 0 && entry.percent <= 100
+          && isCashbackCategory(entry))
+          .map(entry => ({ ...entry, id: uid() }));
+      } catch (error) {
+        console.warn('Не удалось прочитать категории', error);
+      }
+    }
+
+    function saveEntries() {
+      try {
+        const entries = state.entries.filter(entry => entry.category.trim())
+          .map(({ bankId, category, percent }) => ({ bankId, category, percent }));
+        localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries));
+      } catch (error) {
+        showToast('Не удалось сохранить категории в браузере', true);
+      }
+    }
+
+    // A photo can exceed the localStorage quota. Keep only the latest file in IndexedDB.
+    function storedBackground(file) {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open('cashbackWallpaper', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('backgrounds');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('backgrounds', file ? 'readwrite' : 'readonly');
+          const store = tx.objectStore('backgrounds');
+          const operation = file ? store.put(file, 'custom') : store.get('custom');
+          db.close();
+          tx.oncomplete = () => resolve(operation.result);
+          tx.onabort = () => reject(tx.error);
+        };
+      });
+    }
 
     function showToast(message, isError = false) {
       els.toast.textContent = message;
@@ -3805,6 +3846,7 @@
       if (!entry) return;
       if (event.target.classList.contains('cat-input')) {
         entry.category = event.target.value;
+        saveEntries();
         scheduleRender();
         updateMeta();
       } else if (event.target.classList.contains('pct-input')) {
@@ -3812,6 +3854,7 @@
         const value = Number(raw);
         if (raw !== '' && Number.isFinite(value) && value > 0 && value <= 100) {
           entry.percent = Math.round(value * 100) / 100;
+          saveEntries();
           scheduleRender();
         }
       }
@@ -3824,6 +3867,7 @@
       if (!entry) return;
       if (event.target.classList.contains('bank-select')) {
         entry.bankId = event.target.value;
+        saveEntries();
         renderEntries();
         scheduleRender();
       } else if (event.target.classList.contains('pct-input')) {
@@ -3833,6 +3877,7 @@
         } else {
           entry.percent = clamp(Math.round(value * 100) / 100, 0.1, 100);
           event.target.value = entry.percent;
+          saveEntries();
           scheduleRender();
         }
       }
@@ -3853,6 +3898,7 @@
       if (!remove) return;
       const row = remove.closest('.entry-row');
       state.entries = state.entries.filter((entry) => entry.id !== row.dataset.id);
+      saveEntries();
       renderEntries();
       scheduleRender();
       showToast('Категория удалена');
@@ -3862,6 +3908,7 @@
       if (!state.entries.length) return;
       if (!window.confirm('Очистить все категории кэшбэка?')) return;
       state.entries = [];
+      saveEntries();
       els.ocrSummary.hidden = true;
       renderEntries();
       scheduleRender();
@@ -3993,7 +4040,7 @@
       return { image, url };
     }
 
-    async function averageImageLightness(image) {
+    function averageImageLightness(image) {
       const c = makeCanvas(80, 80);
       const g = c.getContext('2d', { willReadFrequently: true });
       drawCover(g, image, 80, 80);
@@ -4005,25 +4052,49 @@
       return sum / (data.length / 4);
     }
 
+    async function applyCustomBackground(file, restoring = false) {
+      const { image, url } = await loadImageFile(file);
+      if (restoring && (state.theme !== 'custom' || state.customImage)) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      if (!restoring) {
+        try {
+          await storedBackground(file);
+        } catch (error) {
+          URL.revokeObjectURL(url);
+          throw new Error('Не удалось сохранить фон в браузере');
+        }
+      }
+      if (state.customUrl) URL.revokeObjectURL(state.customUrl);
+      state.customImage = image;
+      state.customUrl = url;
+      state.customIsLight = averageImageLightness(image) > 158;
+      selectTheme('custom');
+    }
+
+    async function restoreBackground() {
+      try {
+        const file = await storedBackground();
+        if (!file) throw new Error('Фон отсутствует');
+        await applyCustomBackground(file, true);
+      } catch (error) {
+        if (state.theme === 'custom' && !state.customImage) {
+          selectTheme('fir');
+          showToast('Загрузите свой фон ещё раз', true);
+        }
+      }
+    }
+
     els.bgInput.addEventListener('change', async () => {
       const file = els.bgInput.files?.[0];
       els.bgInput.value = '';
       if (!file) return;
       try {
-        const { image, url } = await loadImageFile(file);
-        if (state.customUrl) URL.revokeObjectURL(state.customUrl);
-        state.customImage = image;
-        state.customUrl = url;
-        state.customIsLight = (await averageImageLightness(image)) > 158;
-        state.theme = 'custom';
-        state.isLightCard = state.customIsLight;
-        renderThemeGrid();
-        prepareBackground();
-        updateThemeContext();
-        scheduleRender();
-        showToast('Свой фон загружен');
+        await applyCustomBackground(file);
+        showToast('Свой фон сохранён');
       } catch (error) {
-        showToast(error.message || 'Не удалось загрузить фон', true);
+        showToast(error.message || 'Не удалось сохранить фон', true);
       }
     });
 
@@ -5226,7 +5297,7 @@
               updateOcrProgress(22 + (i / files.length) * 74, `Уточняем банк · файл ${i + 1} из ${files.length}`, 'Проверяем логотип банка на скриншоте.');
               parsed = await rescueBankFromTiltedBrand(worker, prepared, parsed);
             }
-            allParsed.push(...parsed.entries);
+            allParsed.push(...parsed.entries.filter(isCashbackCategory));
             updateOcrProgress(22 + ((i + 1) / files.length) * 74, `Файл ${i + 1} из ${files.length} обработан`, 'Проверяем категории и проценты.');
           } catch (error) {
             failed += 1;
@@ -5245,6 +5316,7 @@
         }
 
         state.entries = dedupeEntries([...state.entries, ...allParsed]).entries;
+        saveEntries();
         state.entriesExpanded = false;
         renderEntries();
         scheduleRender();
@@ -5472,6 +5544,8 @@
 
     function init() {
       loadStoredSettings();
+      loadStoredEntries();
+      if (state.theme === 'custom') restoreBackground();
       updateSettingsUI();
       setLockDate();
       renderEntries();
