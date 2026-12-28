@@ -167,9 +167,8 @@ function bindEntries() {
     try {
       await storedBackground(null);
       localStorage.removeItem(ENTRIES_KEY);
-      if (state.customUrl) URL.revokeObjectURL(state.customUrl);
-      state.customUrl = null;
-      state.customImage = null;
+      if (state.customBackground) URL.revokeObjectURL(state.customBackground.url);
+      state.customBackground = null;
       state.entries = [];
       clearRecentOffers();
       state.settings = { ...DEFAULT_SETTINGS };

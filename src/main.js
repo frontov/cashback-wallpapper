@@ -24,15 +24,11 @@ function init() {
   } catch {
     // Do not block the editor if storage is unavailable.
   }
-  if (state.theme === 'custom') {
-    state.loadingBackground = true;
-    restoreBackground().finally(() => {
-      state.loadingBackground = false;
-      updateMeta();
-    });
-  } else {
-    restoreBackground();
-  }
+  state.loadingBackground = true;
+  restoreBackground().finally(() => {
+    state.loadingBackground = false;
+    updateMeta();
+  });
   updateSettingsUI();
   setLockDate();
   renderEntries();

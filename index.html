@@ -163,6 +163,7 @@
               <div>
                 <h2>Фон</h2>
               </div>
+              <button class="text-btn" type="button" id="editBackground" hidden>Настроить кадр</button>
             </div>
             <div class="theme-grid" id="themeGrid" role="group" aria-label="Выбор фона"></div>
             <button class="text-btn" type="button" id="clearData">Удалить данные с устройства</button>
@@ -197,6 +198,17 @@
       Скриншоты обрабатываются в браузере. Категории и фон хранятся в нём же. Удалить их можно внизу страницы.
     </p>
     <button class="help-start" id="helpStart" type="button" autofocus>Загрузить скриншоты</button>
+  </dialog>
+
+  <dialog id="cropDialog" class="ym-hide-content" aria-labelledby="cropTitle">
+    <h2 id="cropTitle">Кадрирование фона</h2>
+    <canvas id="cropPreview" width="430" height="932" tabindex="0" aria-label="Перемещайте фото пальцем или стрелками"></canvas>
+    <p>Перетащите фото или масштабируйте двумя пальцами</p>
+    <label>Масштаб <input id="cropZoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+    <div class="crop-actions">
+      <button type="button" id="cancelCrop">Отмена</button>
+      <button type="button" id="applyCrop">Применить</button>
+    </div>
   </dialog>
 
   <dialog id="previewDialog" class="ym-hide-content" aria-label="Предпросмотр обоев">

@@ -98,7 +98,7 @@ function saveEntries() {
   }
 }
 
-// A photo can exceed the localStorage quota. Keep only the latest file in IndexedDB.
+// A photo can exceed the localStorage quota. Keep the latest photo and its crop together in IndexedDB.
 function storedBackground(file) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('cashbackWallpaper', 1);

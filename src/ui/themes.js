@@ -3,8 +3,9 @@ import { escapeHtml } from '../shared/text.js';
 import { state } from '../state.js';
 import { makeCanvas, loadImageFile } from '../shared/images.js';
 import { saveStoredSettings, storedBackground } from '../storage.js';
-import { W, H } from '../canvas/dimensions.js';
-import { THEMES, drawBackground, drawCover } from '../canvas/backgrounds.js';
+import { centeredCrop, drawCover } from '../canvas/crop.js';
+import { editCrop } from './crop.js';
+import { THEMES, drawBackground } from '../canvas/backgrounds.js';
 import { prepareBackground } from '../canvas/render.js';
 import { scheduleRender } from '../canvas/export.js';
 import { showToast, updateMeta } from './feedback.js';
@@ -12,10 +13,12 @@ import { showToast, updateMeta } from './feedback.js';
 function updateThemeButtons() {
   const saved = $('#savedBackground');
   if (saved) {
-    saved.hidden = !state.customUrl;
-    const image = saved.querySelector('img');
-    if (!state.customUrl) image.removeAttribute('src');
-    else if (image.src !== state.customUrl) image.src = state.customUrl;
+    const background = state.customBackground;
+    saved.hidden = !background;
+    $('#editBackground').hidden = !background;
+    const ctx = saved.querySelector('canvas').getContext('2d');
+    if (background) drawCover(ctx, background.image, background.crop);
+    else ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
   $$('.theme-btn[data-theme]').forEach((button) => {
     const isActive = button.dataset.theme === state.theme;
@@ -56,63 +59,50 @@ function renderThemeGrid() {
   saved.className = 'theme-btn';
   saved.dataset.theme = 'custom';
   saved.setAttribute('aria-label', 'Выбрать сохранённый фон');
-  saved.innerHTML = '<span class="theme-swatch"><img alt=""></span>';
+  saved.innerHTML = '<span class="theme-swatch"><canvas width="118" height="256"></canvas></span>';
   saved.addEventListener('click', () => selectTheme('custom'));
   els.themeGrid.appendChild(saved);
   updateThemeButtons();
 }
 
-async function resizeBackground(file) {
+async function preparePhoto(file) {
   const { image, url } = await loadImageFile(file);
   try {
-    const canvas = makeCanvas(W, H);
+    // Keep the full composition, with a bounded resolution and no EXIF metadata.
+    const scale = Math.min(1, 4096 / Math.max(image.width, image.height),
+      Math.sqrt(8_000_000 / (image.width * image.height)));
+    const canvas = makeCanvas(image.width * scale, image.height * scale);
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    drawCover(ctx, image, W, H);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.94));
-    if (!blob) throw new Error('Не удалось подготовить фон');
-    return blob;
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const photo = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.94));
+    if (!photo) throw new Error('Не удалось подготовить фон');
+    return photo;
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-async function applyCustomBackground(file, restoring = false) {
-  const background = restoring ? file : await resizeBackground(file);
-  const { image, url } = await loadImageFile(background);
-  if (restoring && state.customImage) {
-    URL.revokeObjectURL(url);
-    return;
-  }
-  if (!restoring) {
-    try {
-      await storedBackground(background);
-    } catch {
-      URL.revokeObjectURL(url);
-      throw new Error('Не удалось сохранить фон в браузере');
-    }
-  }
-  if (state.customUrl) URL.revokeObjectURL(state.customUrl);
-  state.customImage = image;
-  state.customUrl = url;
-  if (restoring && state.theme !== 'custom') updateThemeButtons();
-  else selectTheme('custom');
-}
-
 async function restoreBackground() {
   try {
-    const file = await storedBackground();
-    if (!file) throw new Error('Фон отсутствует');
-    await applyCustomBackground(file, true);
+    const saved = await storedBackground();
+    if (!saved) throw new Error('Фон отсутствует');
+    // Older versions saved only the cropped image as a Blob.
+    const photo = saved instanceof Blob ? saved : saved.photo;
+    const crop = saved.crop || centeredCrop;
+    state.customBackground = { photo, crop, ...await loadImageFile(photo) };
+    if (state.theme === 'custom') selectTheme('custom', false);
+    else updateThemeButtons();
   } catch {
-    if (state.theme === 'custom' && !state.customImage) {
+    if (state.theme === 'custom') {
       selectTheme('fir');
       showToast('Загрузите свой фон ещё раз', true);
     }
   }
 }
+
 function selectTheme(themeId, persist = true) {
-  if (themeId === 'custom' && !state.customImage) {
+  if (themeId === 'custom' && !state.customBackground) {
     els.bgInput.click();
     return;
   }
@@ -136,23 +126,41 @@ function setLockDate() {
   }
 }
 
+async function chooseBackground(file) {
+  if (state.loadingBackground) return;
+  state.loadingBackground = true;
+  updateMeta();
+  let draft;
+  try {
+    if (file) {
+      const photo = await preparePhoto(file);
+      draft = { photo, crop: centeredCrop, ...await loadImageFile(photo) };
+    } else {
+      draft = state.customBackground;
+    }
+    const crop = await editCrop(draft);
+    if (!crop) return;
+    await storedBackground({ photo: draft.photo, crop });
+    if (file && state.customBackground) URL.revokeObjectURL(state.customBackground.url);
+    state.customBackground = { ...draft, crop };
+    selectTheme('custom');
+    showToast('Свой фон сохранён');
+  } catch (error) {
+    showToast(error.message || 'Не удалось сохранить фон', true);
+  } finally {
+    if (file && draft && draft.url !== state.customBackground?.url) URL.revokeObjectURL(draft.url);
+    state.loadingBackground = false;
+    updateMeta();
+  }
+}
+
 function bindBackground() {
+  $('#editBackground').addEventListener('click', () => chooseBackground());
   $('#uploadBackground').addEventListener('click', () => els.bgInput.click());
-  els.bgInput.addEventListener('change', async () => {
+  els.bgInput.addEventListener('change', () => {
     const file = els.bgInput.files?.[0];
     els.bgInput.value = '';
-    if (!file || state.loadingBackground) return;
-    state.loadingBackground = true;
-    updateMeta();
-    try {
-      await applyCustomBackground(file);
-      showToast('Свой фон сохранён');
-    } catch (error) {
-      showToast(error.message || 'Не удалось сохранить фон', true);
-    } finally {
-      state.loadingBackground = false;
-      updateMeta();
-    }
+    if (file) chooseBackground(file);
   });
 }
 

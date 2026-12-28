@@ -480,13 +480,4 @@ function drawBackground(ctx, w, h, themeId) {
   else drawFirBackground(ctx, w, h);
 }
 
-function drawCover(ctx, image, w, h) {
-  const iw = image.width || image.naturalWidth || w;
-  const ih = image.height || image.naturalHeight || h;
-  const scale = Math.max(w / iw, h / ih);
-  const dw = iw * scale;
-  const dh = ih * scale;
-  ctx.drawImage(image, (w - dw) / 2, (h - dh) / 2, dw, dh);
-}
-
-export { THEMES, drawBackground, drawCover, getGrainTile };
+export { THEMES, drawBackground, getGrainTile };

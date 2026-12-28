@@ -5,7 +5,8 @@ import { clamp, pluralBanks, pluralCategories } from '../shared/text.js';
 import { updateMeta } from '../ui/feedback.js';
 import { W, H } from './dimensions.js';
 import { chooseLayout, MAX_CARD_H, SAFE_TOP } from './layout.js';
-import { drawBackground, drawCover, getGrainTile } from './backgrounds.js';
+import { drawCover } from './crop.js';
+import { drawBackground, getGrainTile } from './backgrounds.js';
 import { bankIcon } from './bank-icons.js';
 import { roundedRectPath, setFont, fitText, ellipsizeText, drawPercentRight } from './drawing.js';
 
@@ -15,9 +16,9 @@ const bgCacheCtx = bgCache.getContext('2d', { alpha: false });
 const blurCache = makeCanvas(322, 699);
 const blurCacheCtx = blurCache.getContext('2d', { alpha: false, willReadFrequently: true });
 function prepareBackground() {
-  if (state.theme === 'custom' && state.customImage) {
+  if (state.theme === 'custom' && state.customBackground) {
     bgCacheCtx.clearRect(0, 0, W, H);
-    drawCover(bgCacheCtx, state.customImage, W, H);
+    drawCover(bgCacheCtx, state.customBackground.image, state.customBackground.crop);
   } else {
     drawBackground(bgCacheCtx, W, H, state.theme === 'custom' ? 'fir' : state.theme);
   }
