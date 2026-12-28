@@ -129,28 +129,6 @@ button, select { cursor: pointer; }
   letter-spacing: .02em;
   white-space: nowrap;
 }
-.topbar-meta { display: flex; align-items: center; gap: 8px; }
-.meta-pill {
-  height: 31px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .028);
-  color: rgba(245, 245, 247, .56);
-  font-size: 11px;
-  font-weight: 550;
-  letter-spacing: .01em;
-  white-space: nowrap;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-.meta-pill svg { width: 12px; height: 12px; opacity: .72; }
-.meta-pill .live-dot { margin: 0; }
-.meta-pill strong { color: rgba(245, 245, 247, .82); font-weight: 600; }
-
 .workspace {
   flex: 1;
   min-height: 0;

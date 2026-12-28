@@ -11,7 +11,6 @@
   .brand-mark { width: 36px; height: 36px; border-radius: 12px; }
   .brand-title { font-size: 14px; }
   .brand-sub { font-size: 9.5px; }
-  .meta-pill.resolution { display: none; }
   .workspace {
     display: flex;
     flex-direction: column;
@@ -59,7 +58,6 @@
   .topbar { padding: 13px 13px 10px; }
   .brand { gap: 9px; }
   .brand-title { font-size: 13.5px; }
-  .meta-pill { height: 28px; padding: 0 10px; font-size: 9.5px; }
   .workspace { padding-left: 9px; padding-right: 9px; padding-bottom: 104px; gap: 9px; }
   .preview-panel { border-radius: 22px; }
   .preview-toolbar { height: 42px; padding: 0 13px; }
@@ -115,9 +113,6 @@
   .brand-mark svg { width: 19px; height: 19px; }
   .brand-title { font-size: 15px; }
   .brand-sub { margin-top: 1px; font-size: 9.5px; letter-spacing: .015em; }
-  .topbar-meta { gap: 6px; }
-  .meta-pill { height: 30px; padding: 0 10px; gap: 5px; font-size: 10px; }
-  .meta-pill svg { width: 11px; height: 11px; }
 
   .workspace {
     display: flex;
@@ -384,7 +379,6 @@
 }
 
 @media (max-width: 380px) {
-  .meta-pill { padding: 0 9px; font-size: 9.5px; }
   .panel { padding: 14px; border-radius: 22px; }
   .panel h2 { font-size: 18.5px; }
   .theme-grid { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }

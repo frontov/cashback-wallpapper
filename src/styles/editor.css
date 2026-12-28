@@ -6,7 +6,6 @@ body { background: #101113; }
 .brand-title { font-size: 19px; font-weight: 600; letter-spacing: -.035em; }
 .brand-sub { font-size: 13px; letter-spacing: 0; color: #b7b9bf; }
 .brand-mark { width: 32px; height: 32px; border-radius: 10px; background: #27292c; }
-.meta-pill { background: transparent; padding: 0; border: 0; font-size: 12px; color: #a4a6ad; }
 .preview-panel, .panel, .quick-settings, .download-dock {
   border: 0;
   box-shadow: none;
