@@ -1,7 +1,9 @@
+import { MAX_FILE_BYTES } from '../shared/images.js';
+
 // The last import is cached in memory only, and cleared with the list.
 let recentOffers = new Map();
 async function fileKey(file) {
-  if (file.size > 30 * 1024 * 1024) return null;
+  if (file.size > MAX_FILE_BYTES) return null;
   try {
     if (window.crypto?.subtle) {
       const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());

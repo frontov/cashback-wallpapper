@@ -1,21 +1,13 @@
 import { handleOcrLog } from './progress.js';
 
-const TESSERACT_CDN = [
-  'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
-  'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js',
-];
+const assets = new URL('./vendor/ocr/', document.baseURI);
 let tesseractLoader = null;
 const ocrWorkers = [];
 let firstWorkerReady = null;
 let secondWorkerReady = null;
-function loadScript(src) {
+function loadScript() {
   return new Promise((resolve, reject) => {
-    const existing = Array.from(document.scripts).find((script) => script.src === src);
-    if (existing?.dataset.loaded === 'true') {
-      resolve();
-      return;
-    }
-    if (existing) existing.remove();
+    const src = new URL('tesseract.min.js', assets).href;
     const script = document.createElement('script');
     script.src = src;
     script.crossOrigin = 'anonymous';
@@ -31,7 +23,6 @@ function loadScript(src) {
       'load',
       () => {
         clearTimeout(timer);
-        script.dataset.loaded = 'true';
         resolve();
       },
       { once: true },
@@ -44,20 +35,10 @@ function loadScript(src) {
 async function ensureTesseract() {
   if (window.Tesseract) return window.Tesseract;
   if (tesseractLoader) return tesseractLoader;
-  tesseractLoader = (async () => {
-    let lastError = null;
-    for (const src of TESSERACT_CDN) {
-      try {
-        await loadScript(src);
-        if (window.Tesseract) return window.Tesseract;
-        const broken = Array.from(document.scripts).find((script) => script.src === src);
-        if (broken) broken.remove();
-      } catch (error) {
-        lastError = error;
-      }
-    }
-    throw lastError || new Error('Распознавание недоступно');
-  })();
+  tesseractLoader = loadScript().then(() => {
+    if (!window.Tesseract) throw new Error('Распознавание недоступно');
+    return window.Tesseract;
+  });
   try {
     return await tesseractLoader;
   } catch (error) {
@@ -98,19 +79,13 @@ async function getOcrWorker(index) {
   if (ocrWorkers[index]) return ocrWorkers[index];
   const Tesseract = await ensureTesseract();
   const slot = { index: null, worker: null };
-  const options = { logger: (message) => handleOcrLog(slot, message) };
-  let worker;
-  try {
-    worker = await startWorker(Tesseract, { ...options });
-  } catch (error) {
-    console.warn('Повторная инициализация OCR через резервный CDN', error);
-    worker = await startWorker(Tesseract, {
-      ...options,
-      workerPath: 'https://unpkg.com/tesseract.js@5.1.1/dist/worker.min.js',
-      corePath: 'https://unpkg.com/tesseract.js-core@5.1.1',
-      langPath: 'https://tessdata.projectnaptha.com/4.0.0',
-    });
-  }
+  const worker = await startWorker(Tesseract, {
+    logger: (message) => handleOcrLog(slot, message),
+    workerBlobURL: false,
+    workerPath: new URL('worker.min.js', assets).href,
+    corePath: assets.href,
+    langPath: assets.href.replace(/\/$/, ''),
+  });
   try {
     await worker.setParameters({
       tessedit_pageseg_mode: '11',

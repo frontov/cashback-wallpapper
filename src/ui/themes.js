@@ -3,7 +3,8 @@ import { escapeHtml } from '../shared/text.js';
 import { state } from '../state.js';
 import { makeCanvas, loadImageFile } from '../shared/images.js';
 import { saveStoredSettings, storedBackground } from '../storage.js';
-import { THEMES, drawBackground } from '../canvas/backgrounds.js';
+import { W, H } from '../canvas/dimensions.js';
+import { THEMES, drawBackground, drawCover } from '../canvas/backgrounds.js';
 import { prepareBackground } from '../canvas/render.js';
 import { scheduleRender } from '../canvas/export.js';
 import { showToast, updateMeta } from './feedback.js';
@@ -61,15 +62,31 @@ function renderThemeGrid() {
   updateThemeButtons();
 }
 
-async function applyCustomBackground(file, restoring = false) {
+async function resizeBackground(file) {
   const { image, url } = await loadImageFile(file);
+  try {
+    const canvas = makeCanvas(W, H);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    drawCover(ctx, image, W, H);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.94));
+    if (!blob) throw new Error('Не удалось подготовить фон');
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function applyCustomBackground(file, restoring = false) {
+  const background = restoring ? file : await resizeBackground(file);
+  const { image, url } = await loadImageFile(background);
   if (restoring && state.customImage) {
     URL.revokeObjectURL(url);
     return;
   }
   if (!restoring) {
     try {
-      await storedBackground(file);
+      await storedBackground(background);
     } catch {
       URL.revokeObjectURL(url);
       throw new Error('Не удалось сохранить фон в браузере');

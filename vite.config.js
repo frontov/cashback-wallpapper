@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, cpSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -9,6 +9,7 @@ export default defineConfig({
       name: 'copy-pages-assets',
       apply: 'build',
       writeBundle({ dir }) {
+        cpSync('vendor/ocr', `${dir}/vendor/ocr`, { recursive: true });
         for (const file of [
           'CNAME',
           'favicon.ico',

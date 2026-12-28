@@ -45,7 +45,6 @@ async function handleOcrFiles(fileList) {
       reportFileProgress(i, 0.01);
       let objectUrl = null;
       try {
-        if (file.size > 30 * 1024 * 1024) throw new Error('Файл больше 30 МБ');
         const loaded = await loadImageFile(file);
         objectUrl = loaded.url;
         const prepared = preprocessForOcr(loaded.image);
@@ -84,7 +83,7 @@ async function handleOcrFiles(fileList) {
         reports[i] = `${i + 1}. ${parsed.bank.name} · ${accepted.length || 'Нет категорий'}`;
       } catch (error) {
         reports[i] = `${i + 1}. Не удалось обработать`;
-        console.warn('OCR файла', file.name, error);
+        console.warn('Ошибка распознавания', error);
       } finally {
         if (objectUrl) URL.revokeObjectURL(objectUrl);
         slot.index = null;
