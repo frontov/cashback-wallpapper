@@ -55,3 +55,18 @@ test('Парсер обрабатывает координаты слов из �
     [['tbank', 'Аптеки', 5]],
   );
 });
+
+test('Иконка перед супермаркетами исчезает при импорте и восстановлении списка', () => {
+  const { entries } = parseCashbackText('Яндекс Пэй\nА ) Супермаркеты 5%', {});
+  assert.deepEqual(entries.map(entry => entry.category), ['Супермаркеты']);
+
+  const restored = dedupeEntries([
+    { id: '1', bankId: 'yandex', category: 'А ) Супермаркеты', percent: 5 },
+    { id: '2', bankId: 'yandex', category: 'A)Супермаркеты', percent: 3 },
+    { id: '3', bankId: 'sber', category: 'Супермаркеты', percent: 2 },
+  ], true);
+  assert.deepEqual(restored.map(entry => [entry.bankId, entry.category, entry.percent]), [
+    ['yandex', 'Супермаркеты', 5],
+    ['sber', 'Супермаркеты', 2],
+  ]);
+});

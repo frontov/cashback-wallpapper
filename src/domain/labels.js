@@ -245,7 +245,7 @@ const FINE_PRINT_RE =
 function cleanCategoryPrefix(value) {
   // Bank icons and the external-link arrow can appear as stray OCR tokens.
   const label = normalizeSpace(value);
-  if (/^(?:bd|бд|вd|bд|[оo0]|и\s*[\\/]?\s*\))\s+супермаркеты$/iu.test(label)) {
+  if (/^(?:(?:bd|бд|вd|bд|[оo0])\s+|[аaи]\s*[\\/]?\s*\)\s*)супермаркеты$/iu.test(label)) {
     return 'Супермаркеты';
   }
   if (/^яндекс\s+лавка\s+2$/iu.test(label)) return 'Яндекс Лавка';
