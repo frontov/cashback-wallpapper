@@ -62,7 +62,7 @@ function shadeGlassTexture() {
       pixels[i + 2] = 15 + b * transmission;
     }
   }
-  els.lockUI.classList.toggle('is-light', clockLightness / clockSamples > 158);
+  els.lockUI?.classList.toggle('is-light', clockLightness / clockSamples > 158);
   blurCacheCtx.putImageData(texture, 0, 0);
 }
 
@@ -234,7 +234,7 @@ function drawWallpaperFrame(layout, cardX, cardY) {
   if (layout.hiddenCount > 0) drawOverflowNote(ctx, layout, cardX, cardY);
 }
 
-function renderWallpaper() {
+function renderFrame() {
   if (!state.backgroundReady) {
     prepareBackground();
     state.backgroundReady = true;
@@ -247,6 +247,10 @@ function renderWallpaper() {
   ctx.drawImage(bgCache, 0, 0, W, H);
   if (layout.groups.length) drawWallpaperFrame(layout, cardX, cardY);
   state.lastRender = { layout, autoFit, cardX, cardY };
+}
+
+function renderWallpaper() {
+  renderFrame();
   const bankCount = new Set(state.entries.map((entry) => entry.bankId)).size;
   els.canvas.setAttribute(
     'aria-label',
@@ -255,4 +259,4 @@ function renderWallpaper() {
   updateMeta();
 }
 
-export { renderWallpaper, prepareBackground };
+export { renderFrame, renderWallpaper, prepareBackground };
