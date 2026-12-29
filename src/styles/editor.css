@@ -230,6 +230,22 @@ body { background: #101113; }
 .entries-date.warning, #exportNotice { color: #ffdd91; }
 #exportNotice { text-align: center; }
 #clearData { display: block; margin: 16px auto 0; min-height: 44px; }
+.backgrounds-panel { margin-bottom: 0; }
+.contact-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 14px;
+  color: #a5a7ad;
+  font-size: 13px;
+}
+.contact-footer a {
+  padding: 14px 0;
+  color: #d3d5da;
+  text-underline-offset: 3px;
+}
+.contact-footer a:hover { color: white; }
 .limit-btn { color: #a7aab2; border: 0; background: transparent; height: 40px; font-size: 13px; }
 .limit-btn[aria-pressed="true"] { color: #ffdd91; background: #35302a; border-radius: 8px; }
 .remove-entry { width: 44px; height: 44px; }
