@@ -1,4 +1,13 @@
 const counter = 115970094;
+
+export function trackPngCreated() {
+  try {
+    window.ym?.(counter, 'reachGoal', 'png_created');
+  } catch {
+    // Export must still work when analytics is blocked.
+  }
+}
+
 window.ym = window.ym || function (...args) {
   (window.ym.a ||= []).push(args);
 };

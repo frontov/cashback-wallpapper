@@ -3,6 +3,7 @@ import { state } from '../state.js';
 import { pluralCategories } from '../shared/text.js';
 import { updateMeta, showToast } from './feedback.js';
 import { ensureBlob, flushRender } from '../canvas/export.js';
+import { trackPngCreated } from '../analytics.js';
 
 const FILE_NAME = 'cashback-wallpaper.png';
 let resultObjectUrl = null;
@@ -142,6 +143,7 @@ async function handleDownload() {
       return;
     let blob = state.cachedBlob && state.blobVersion === state.renderVersion ? state.cachedBlob : null;
     if (!blob) blob = await ensureBlob();
+    trackPngCreated();
     const file = makePngFile(blob);
     const mobile = isMobileLike();
     const shareSupported = mobile && canShareFile(file);
