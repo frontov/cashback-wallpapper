@@ -1,6 +1,6 @@
 import { normalizeSpace, uid } from '../shared/text.js';
 import { bankById } from '../domain/banks.js';
-import { dedupeEntries } from '../domain/categories.js';
+import { dedupeEntries } from '../domain/categories.js?v=2';
 import {
   normalizeOcrText,
   cleanLine,
@@ -8,11 +8,11 @@ import {
   normalizeCategory,
   categoryKey,
   isJunkCategory,
-} from '../domain/labels.js';
+} from '../domain/labels.js?v=2';
 import { detectBank } from './bank-detection.js';
 import { spatialLinesFromOcr } from './spatial.js';
-import { extractPairsFromLine } from './rates.js';
-import { extractGridPairsFromOcr } from './grid.js';
+import { extractPairsFromLine } from './rates.js?v=2';
+import { extractGridPairsFromOcr } from './grid.js?v=2';
 
 function sectionLabel(section, category) {
   return section && categoryKey(category) !== categoryKey(section) ? `${section} · ${category}` : category;

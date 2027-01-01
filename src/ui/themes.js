@@ -2,7 +2,7 @@ import { $, $$, els } from '../shared/dom.js';
 import { escapeHtml } from '../shared/text.js';
 import { state } from '../state.js';
 import { makeCanvas, loadImageFile } from '../shared/images.js';
-import { saveStoredSettings, storedBackground } from '../storage.js';
+import { saveStoredSettings, storedBackground } from '../storage.js?v=2';
 import { centeredCrop, drawCover } from '../canvas/crop.js';
 import { editCrop } from './crop.js';
 import { THEMES, drawBackground } from '../canvas/backgrounds.js';

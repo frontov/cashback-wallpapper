@@ -5,9 +5,9 @@ import {
   normalizeCategory,
   normalizeSuffixCategory,
   isJunkCategory,
-} from '../domain/labels.js';
+} from '../domain/labels.js?v=2';
 import { clusterOcrLines } from './spatial.js';
-import { extractPairsFromLine, parsePercentCell } from './rates.js';
+import { extractPairsFromLine, parsePercentCell } from './rates.js?v=2';
 
 function splitLineIntoCells(line) {
   const words = line.words || [];

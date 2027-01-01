@@ -2,19 +2,19 @@ import { els } from '../shared/dom.js';
 import { loadImageFile } from '../shared/images.js';
 import { pluralBanks, pluralCategories } from '../shared/text.js';
 import { state } from '../state.js';
-import { saveEntries } from '../storage.js';
+import { saveEntries } from '../storage.js?v=2';
 import { bankById } from '../domain/banks.js';
-import { dedupeEntries, isCashbackCategory } from '../domain/categories.js';
-import { normalizeOcrText } from '../domain/labels.js';
-import { parseCashbackText } from '../parser/cashback.js';
+import { dedupeEntries, isCashbackCategory } from '../domain/categories.js?v=2';
+import { normalizeOcrText } from '../domain/labels.js?v=2';
+import { parseCashbackText } from '../parser/cashback.js?v=2';
 import { scheduleRender } from '../canvas/export.js';
-import { renderEntries } from '../ui/entries.js';
+import { renderEntries } from '../ui/entries.js?v=2';
 import { showToast } from '../ui/feedback.js';
 import { resetProgress, setOcrUiBusy, reportFileProgress, updateOcrProgress } from './progress.js';
 import { fileKey, recentOffers, replaceRecentOffers } from './cache.js';
 import { runQueue } from './workers.js';
 import { preprocessForOcr } from './preprocess.js';
-import { recognizeScreenshot, rescueBankFromTiltedBrand, mergeParsedResults } from './recognize.js';
+import { recognizeScreenshot, rescueBankFromTiltedBrand, mergeParsedResults } from './recognize.js?v=2';
 
 async function handleOcrFiles(fileList) {
   if (state.ocrBusy) return;

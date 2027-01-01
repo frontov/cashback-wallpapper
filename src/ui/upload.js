@@ -1,7 +1,7 @@
 import { $, els } from '../shared/dom.js';
 import { state } from '../state.js';
 import { warmRecognition } from '../ocr/workers.js';
-import { handleOcrFiles } from '../ocr/import.js';
+import { handleOcrFiles } from '../ocr/import.js?v=2';
 
 function bindUpload() {
   els.dropzone.addEventListener('pointerdown', warmRecognition);
