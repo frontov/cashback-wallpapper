@@ -284,6 +284,7 @@ function extractGridPairsFromOcr(data, bankId) {
     }
 
     if (catCells.length) {
+      if (cardLayout && !pendingPcts) continue;
       addCategoryCells(catCells.map(({ cell }) => cell));
       if (pendingPcts) {
         commitPairs(pendingPcts.cells, pendingCats, i);

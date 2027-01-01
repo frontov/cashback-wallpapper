@@ -289,6 +289,7 @@ function categoryKey(value) {
 function isJunkCategory(value) {
   const raw = normalizeSpace(value);
   if (!raw) return true;
+  if (/^[a-z]{1,3}\s*=\s*\d+$/iu.test(raw)) return true;
   if (raw.length < 2 || raw.length > 62) return true;
   const letterCount = (raw.match(/\p{L}/gu) || []).length;
   if (letterCount < 2) return true;
