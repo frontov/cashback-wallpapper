@@ -69,8 +69,15 @@ function classifyGridCell(cell) {
   return { ...cell, kind: 'other' };
 }
 
-function extractGridPairsFromOcr(data) {
-  const clusters = clusterOcrLines(data);
+function extractGridPairsFromOcr(data, bankId) {
+  let clusters = clusterOcrLines(data);
+  const selected = bankId === 'alfa' ? clusters.findIndex(line => /выбранные\s+категории/iu.test(line.text)) : -1;
+  const cardLayout = selected >= 0;
+  if (cardLayout) {
+    clusters = clusters.slice(selected + 1);
+    const end = clusters.findIndex(line => /действует\s+для\s+карт/iu.test(line.text));
+    if (end >= 0) clusters.length = end;
+  }
   const result = { pairs: [], detected: false };
   if (clusters.length < 2) return result;
 
@@ -179,7 +186,12 @@ function extractGridPairsFromOcr(data) {
     if (pendingCats.length && line.y0 - pendingCatsBottom > vGapLimit) resetCats();
     if (pendingPcts && line.y0 - pendingPctsBottom > vGapLimit) resetPcts();
 
-    const cells = splitLineIntoCells(line).map(classifyGridCell);
+    const cells = splitLineIntoCells(line).map(cell => {
+      if (cardLayout) {
+        cell.text = cell.text.replace(/%\s*[vV✓✔]$/u, '%').replace(/^за\s+все\s+покупки$/iu, 'Все покупки');
+      }
+      return classifyGridCell(cell);
+    });
     if (!cells.length) continue;
 
     const pctCells = [];
@@ -264,7 +276,7 @@ function extractGridPairsFromOcr(data) {
         commitPairs(pctCells, pendingCats, i);
         resetCats();
         resetPcts();
-      } else if (!hasPair && pctCells.length >= 2) {
+      } else if (!hasPair && (cardLayout || pctCells.length >= 2)) {
         pendingPcts = { cells: pctCells, y1: Math.max(...pctCells.map((cell) => cell.y1)) };
         pendingPctsBottom = pendingPcts.y1;
       }
@@ -284,7 +296,7 @@ function extractGridPairsFromOcr(data) {
   const allPairs = [...columnPairs, ...directPairs]
     .sort((a, b) => a.order - b.order || a.x - b.x)
     .map(({ category, percent, minPercent, upTo }) => ({ category, percent, minPercent, upTo }));
-  result.detected = sawMultiPercentLine && allPairs.length > 0;
+  result.detected = (cardLayout || sawMultiPercentLine) && allPairs.length > 0;
   result.pairs = result.detected ? allPairs : [];
   return result;
 }

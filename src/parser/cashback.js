@@ -171,7 +171,7 @@ function parseCashbackText(ocrText, data, filename = '') {
     }
   }
 
-  const grid = extractGridPairsFromOcr(data);
+  const grid = extractGridPairsFromOcr(data, bank.id);
   const finalPairs = grid.detected && partners < 0 ? grid.pairs : pairs;
   const entries = dedupeEntries(
     finalPairs.map((pair) => ({

@@ -38,6 +38,11 @@ function detectBank(text, filename = '') {
     if (filename.toLowerCase().includes(nameLower)) score += 7;
     if (score > winner.score) winner = { id: bank.id, score };
   }
+  // The selected categories screen shows the Alfa logo without a bank name.
+  if (winner.id === 'other' && /ваши\s+к[еэ]шб[еэ]ки\s+и\s+скидки/u.test(source)
+      && /выбранные\s+категории/u.test(source) && /действует\s+для\s+карт/u.test(source)) {
+    return { id: 'alfa', score: 12 };
+  }
   return winner;
 }
 
