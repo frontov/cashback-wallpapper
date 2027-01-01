@@ -35,6 +35,7 @@ test('При восстановлении списка удаляются уро
       main,
       { id: '2', bankId: 'mts', category: 'Уровне Private', percent: 2 },
       { id: '3', bankId: 'mts', category: 'Уровне Плюс', percent: 1.25 },
+      { id: '5', bankId: 'alfa', category: 'Wp = 4', percent: 5 },
       { id: '4', bankId: 'ozon', category: 'Kelwut', percent: 7 },
     ],
     true,

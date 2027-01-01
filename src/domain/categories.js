@@ -1,7 +1,8 @@
 import { normalizeSpace } from '../shared/text.js';
-import { categoryKey, cleanCategoryPrefix } from './labels.js';
+import { categoryKey, cleanCategoryPrefix, isEquationFragment } from './labels.js';
 
 function isCashbackCategory(entry) {
+  if (isEquationFragment(entry.category)) return false;
   if (entry.bankId === 'ozon' && /^kelwut$/iu.test(normalizeSpace(entry.category))) return false;
   if (entry.bankId !== 'mts') return true;
   const label = categoryKey(entry.category);
