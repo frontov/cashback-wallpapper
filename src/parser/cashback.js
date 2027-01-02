@@ -1,6 +1,6 @@
 import { normalizeSpace, uid } from '../shared/text.js';
 import { bankById } from '../domain/banks.js';
-import { dedupeEntries } from '../domain/categories.js?v=2';
+import { dedupeEntries } from '../domain/categories.js?v=3';
 import {
   normalizeOcrText,
   cleanLine,
@@ -8,11 +8,11 @@ import {
   normalizeCategory,
   categoryKey,
   isJunkCategory,
-} from '../domain/labels.js?v=2';
+} from '../domain/labels.js?v=3';
 import { detectBank } from './bank-detection.js';
-import { spatialLinesFromOcr } from './spatial.js';
-import { extractPairsFromLine } from './rates.js?v=2';
-import { extractGridPairsFromOcr } from './grid.js?v=2';
+import { clusterOcrLines } from './spatial.js';
+import { extractPairsFromLine, parsePercentCell } from './rates.js?v=3';
+import { extractGridPairsFromOcr } from './grid.js?v=3';
 
 function sectionLabel(section, category) {
   return section && categoryKey(category) !== categoryKey(section) ? `${section} · ${category}` : category;
@@ -46,15 +46,43 @@ function genericHeadingLike(line) {
   return false;
 }
 
+// MTS places each rate between the title and its smaller subtitle.
+function titledRows(rows) {
+  const heading = rows.findIndex(row => /повышенный\s+к[еэ]шб[еэ]к/iu.test(row.text));
+  if (heading < 0) return [];
+  const pairs = [];
+  for (const row of rows.slice(heading + 1)) {
+    const rate = row.words.at(-1);
+    const value = parsePercentCell(rate.text);
+    if (!value || rate.x0 < row.x1 * 0.8) continue;
+    const title = rows.findLast(line => line.cy < rate.cy && rate.cy - line.cy < rate.h * 1.6
+      && line.words.some(word => word.x0 < rate.x0 && /\p{L}{3}/u.test(word.text)));
+    if (!title) continue;
+    const category = normalizeCategory(title.words.filter(word => word.x1 < rate.x0)
+      .map(word => word.text).join(' '));
+    if (!isJunkCategory(category)) pairs.push({ ...value, category });
+  }
+  return pairs;
+}
+
 function parseCashbackText(ocrText, data, filename = '') {
   const normalized = normalizeOcrText(ocrText);
-  const spatial = spatialLinesFromOcr(data);
+  const rows = clusterOcrLines(data);
+  const spatial = rows.map(row => row.text).join('\n');
   const sourceText = normalizeOcrText(spatial || normalized);
   const bankDetection = detectBank(sourceText, filename);
+  const cards = ['other', 'mts'].includes(bankDetection.id) ? titledRows(rows) : [];
+  if (bankDetection.id === 'other' && cards.length >= 2 && /не\s+включая\s+фастфуд|магазины\s+товаров\s+для\s+спорта/iu.test(sourceText)) {
+    bankDetection.id = 'mts';
+  }
   const bank = bankById(bankDetection.id);
   const lines = sourceText.split('\n').map(cleanLine).filter(Boolean);
   const partners = bank.id === 'ozon' ? lines.findIndex((line) => /выгода\s+от\s+партн/iu.test(line)) : -1;
   if (partners >= 0) lines.length = partners;
+  if (bank.id === 'ozon') {
+    const promo = lines.findIndex((line, i) => /%/u.test(line) && /^до\s+\d+\s+[а-яё]+/iu.test(lines[i + 1] || ''));
+    if (promo >= 0) lines.length = promo;
+  }
   const pairs = [];
   let pendingCats = [];
   let pendingIdx = [];
@@ -172,7 +200,9 @@ function parseCashbackText(ocrText, data, filename = '') {
   }
 
   const grid = extractGridPairsFromOcr(data, bank.id);
-  const finalPairs = grid.detected && partners < 0 ? grid.pairs : pairs;
+  let finalPairs = pairs;
+  if (bank.id === 'mts' && cards.length >= 2) finalPairs = cards;
+  else if (grid.detected && partners < 0) finalPairs = grid.pairs;
   const entries = dedupeEntries(
     finalPairs.map((pair) => ({
       id: uid(),

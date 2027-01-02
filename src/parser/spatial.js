@@ -96,10 +96,4 @@ function clusterOcrLines(data) {
     .sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
 }
 
-function spatialLinesFromOcr(data) {
-  return clusterOcrLines(data)
-    .map((line) => line.text)
-    .join('\n');
-}
-
-export { clusterOcrLines, spatialLinesFromOcr };
+export { clusterOcrLines };

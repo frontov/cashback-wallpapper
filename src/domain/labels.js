@@ -248,6 +248,7 @@ function cleanCategoryPrefix(value) {
   if (/^(?:(?:bd|бд|вd|bд|[оo0])\s+|[аaи]\s*[\\/]?\s*\)\s*)супермаркеты$/iu.test(label)) {
     return 'Супермаркеты';
   }
+  if (/^[a-z]{1,3}\s+[a-zа-яё]\s+супермаркеты$/iu.test(label)) return 'Супермаркеты';
   if (/^яндекс\s+лавка\s+2$/iu.test(label)) return 'Яндекс Лавка';
   return label;
 }

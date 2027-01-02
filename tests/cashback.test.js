@@ -97,3 +97,33 @@ test('Альфа-Банк без названия: ставки над карт�
     ['alfa', 'Активный отдых', 5],
   ]);
 });
+
+test('МТС: ставка справа между названием и описанием', () => {
+  const words = [
+    ['Повышенный кешбэк в январе', 20, 0],
+    ['Здоровье', 80, 80],
+    ['7%', 450, 98],
+    ['Клиники и стоматологии', 80, 116],
+    ['Спорттовары', 80, 180],
+    ['7%', 450, 198],
+    ['Магазины товаров для спорта', 80, 216],
+  ].map(([text, x0, y0]) => ({
+    text, confidence: 99, bbox: { x0, y0, x1: x0 + 50, y1: y0 + 20 },
+  }));
+  const blocks = [{ paragraphs: [{ lines: [{ words }] }] }];
+  const { entries } = parseCashbackText('', { blocks });
+  assert.deepEqual(entries.map(e => [e.bankId, e.category, e.percent]), [
+    ['mts', 'Здоровье', 7],
+    ['mts', 'Спорттовары', 7],
+  ]);
+});
+
+test('Ozon: временная акция после списка не попадает в категории', () => {
+  const { entries } = parseCashbackText('Ozon\n5% Фастфуд\n5% в супермаркетах\nдо 3 января', {});
+  assert.deepEqual(entries.map(e => e.category), ['Фастфуд']);
+});
+
+test('Яндекс Пэй: лишние буквы перед супермаркетами', () => {
+  const { entries } = parseCashbackText('Яндекс Пэй\nNI p Супермаркеты 5%', {});
+  assert.equal(entries[0].category, 'Супермаркеты');
+});
