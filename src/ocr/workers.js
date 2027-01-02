@@ -18,7 +18,7 @@ function loadScript() {
       script.remove();
       reject(new Error(`Не удалось загрузить ${src}`));
     };
-    const timer = setTimeout(fail, 20000);
+    const timer = setTimeout(fail, 45000);
     script.addEventListener(
       'load',
       () => {
@@ -50,7 +50,7 @@ async function startWorker(Tesseract, options) {
   let timer;
   let expired = false;
   const failure = new Promise((resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('Превышено время ожидания')), 60000);
+    timer = setTimeout(() => reject(new Error('Превышено время ожидания')), 150000);
     options.errorHandler = reject;
   });
   const starting = Promise.resolve()
@@ -107,10 +107,17 @@ function warmRecognition() {
 }
 
 async function runQueue(count, processQueue, hasPending) {
-  const first = await prepareRecognition();
+  let first;
+  try {
+    first = await prepareRecognition();
+  } catch (error) {
+    if (navigator.onLine === false) throw error;
+    first = await prepareRecognition();
+  }
   const tasks = [processQueue(first)];
   if (
     count > 1 &&
+    !window.matchMedia('(pointer: coarse)').matches &&
     navigator.hardwareConcurrency !== 1 &&
     (!navigator.deviceMemory || navigator.deviceMemory >= 4)
   ) {

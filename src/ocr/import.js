@@ -2,24 +2,27 @@ import { els } from '../shared/dom.js';
 import { loadImageFile } from '../shared/images.js';
 import { pluralBanks, pluralCategories } from '../shared/text.js';
 import { state } from '../state.js';
-import { saveEntries } from '../storage.js?v=4';
+import { saveEntries } from '../storage.js?v=5';
 import { bankById } from '../domain/banks.js';
-import { dedupeEntries, isCashbackCategory } from '../domain/categories.js?v=4';
-import { normalizeOcrText } from '../domain/labels.js?v=4';
-import { parseCashbackText } from '../parser/cashback.js?v=4';
+import { dedupeEntries, isCashbackCategory } from '../domain/categories.js?v=5';
+import { normalizeOcrText } from '../domain/labels.js?v=5';
+import { parseCashbackText } from '../parser/cashback.js?v=5';
 import { scheduleRender } from '../canvas/export.js';
-import { renderEntries } from '../ui/entries.js?v=4';
+import { renderEntries } from '../ui/entries.js?v=5';
 import { showToast } from '../ui/feedback.js';
 import { resetProgress, setOcrUiBusy, reportFileProgress, updateOcrProgress } from './progress.js';
 import { fileKey, recentOffers, replaceRecentOffers } from './cache.js';
-import { runQueue } from './workers.js';
+import { runQueue } from './workers.js?v=5';
 import { preprocessForOcr } from './preprocess.js';
-import { recognizeScreenshot, rescueBankFromTiltedBrand, mergeParsedResults } from './recognize.js?v=4';
+import { recognizeScreenshot, rescueBankFromTiltedBrand, mergeParsedResults } from './recognize.js?v=5';
 import { reviewRows, reviewReasons } from './review.js';
 import { reviewImport } from '../ui/review.js';
 
 async function handleOcrFiles(fileList) {
   if (state.ocrBusy) return;
+  const retry = document.querySelector('#retryOcr');
+  retry.hidden = true;
+  retry.onclick = null;
   let files = Array.from(fileList || []).filter((file) => file && file.type.startsWith('image/'));
   if (!files.length) {
     showToast('Выберите скриншоты в формате PNG, JPG или WebP', true);
@@ -176,8 +179,9 @@ async function handleOcrFiles(fileList) {
     updateOcrProgress(100, 'Ошибка распознавания', '');
     els.ocrSummary.hidden = false;
     els.ocrSummary.classList.add('is-error');
-    els.ocrSummary.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5M12 16.2v.1"/></svg><span>${'Не удалось обработать скриншоты'}. Проверьте соединение и попробуйте ещё раз.</span>`;
-    showToast('Распознавание недоступно. Попробуйте ещё раз', true);
+    els.ocrSummary.textContent = 'Не удалось запустить распознавание. Проверьте соединение и повторите попытку.';
+    retry.hidden = false;
+    retry.onclick = () => handleOcrFiles(files);
   } finally {
     setOcrUiBusy(false);
   }

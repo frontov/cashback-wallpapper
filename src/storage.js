@@ -1,6 +1,6 @@
 import { clamp, uid } from './shared/text.js';
 import { BANK_ORDER } from './domain/banks.js';
-import { dedupeEntries, isCashbackCategory, isTaxiCategory } from './domain/categories.js?v=4';
+import { dedupeEntries, isCashbackCategory, isTaxiCategory } from './domain/categories.js?v=5';
 import { THEMES } from './canvas/backgrounds.js';
 import { state, DEFAULT_SETTINGS } from './state.js';
 import { showToast } from './ui/feedback.js';

@@ -1,7 +1,7 @@
 import { makeCanvas } from '../shared/images.js';
-import { normalizeOcrText } from '../domain/labels.js?v=4';
+import { normalizeOcrText } from '../domain/labels.js?v=5';
 import { bankById } from '../domain/banks.js';
-import { dedupeEntries } from '../domain/categories.js?v=4';
+import { dedupeEntries } from '../domain/categories.js?v=5';
 import { detectBank } from '../parser/bank-detection.js';
 
 async function recognizeScreenshot(worker, prepared, psm) {

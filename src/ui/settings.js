@@ -1,6 +1,6 @@
 import { els } from '../shared/dom.js';
 import { state, DEFAULT_SETTINGS } from '../state.js';
-import { saveStoredSettings } from '../storage.js?v=4';
+import { saveStoredSettings } from '../storage.js?v=5';
 import { showToast } from './feedback.js';
 import { scheduleRender } from '../canvas/export.js';
 

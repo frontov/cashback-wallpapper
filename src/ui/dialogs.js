@@ -1,6 +1,6 @@
 import { $, els } from '../shared/dom.js';
 import { state } from '../state.js';
-import { warmRecognition } from '../ocr/workers.js';
+import { warmRecognition } from '../ocr/workers.js?v=5';
 
 const helpDialog = $('#helpDialog');
 const HELP_KEY = 'cashbackWallpaper.helpSeen.v1';

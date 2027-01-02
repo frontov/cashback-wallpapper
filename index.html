@@ -25,9 +25,9 @@
   <link rel="stylesheet" href="./src/styles/base.css">
   <link rel="stylesheet" href="./src/styles/sidebar.css">
   <link rel="stylesheet" href="./src/styles/preview.css">
-  <link rel="stylesheet" href="./src/styles/modals.css?v=4">
+  <link rel="stylesheet" href="./src/styles/modals.css?v=5">
   <link rel="stylesheet" href="./src/styles/responsive.css">
-  <link rel="stylesheet" href="./src/styles/editor.css?v=4">
+  <link rel="stylesheet" href="./src/styles/editor.css?v=5">
   <script type="module" src="./src/analytics.js"></script>
 </head>
 <body>
@@ -136,6 +136,7 @@
               <div class="progress-track"><div class="progress-fill" id="ocrBar"></div></div>
               <p class="progress-note" id="ocrNote">Первый запуск может занять несколько минут.</p>
             </div>
+            <button type="button" class="add-entry" id="retryOcr" hidden>Повторить распознавание</button>
             <div class="ocr-summary" id="ocrSummary" role="status" hidden></div>
           </section>
 
@@ -255,6 +256,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=4"></script>
+  <script type="module" src="./src/main.js?v=5"></script>
 </body>
 </html>

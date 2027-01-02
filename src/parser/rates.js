@@ -5,7 +5,7 @@ import {
   normalizeCategory,
   normalizeSuffixCategory,
   isJunkCategory,
-} from '../domain/labels.js?v=4';
+} from '../domain/labels.js?v=5';
 
 const RATE_PATTERN = /(?:(\d{1,3}(?:[.,]\d{1,2})?)\s*[-–—]\s*)?(\d{1,3}(?:[.,]\d{1,2})?)\s*%/gu;
 

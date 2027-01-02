@@ -2,15 +2,15 @@ import { $, els } from '../shared/dom.js';
 import { state, DEFAULT_SETTINGS } from '../state.js';
 import { escapeHtml, uid, normalizeSpace } from '../shared/text.js';
 import { BANKS, BANK_ORDER, bankById } from '../domain/banks.js';
-import { isTaxiCategory } from '../domain/categories.js?v=4';
+import { isTaxiCategory } from '../domain/categories.js?v=5';
 import { formatRate, parseRateInput } from '../domain/rates.js';
-import { saveEntries, storedBackground, ENTRIES_KEY, STORAGE_KEY } from '../storage.js?v=4';
+import { saveEntries, storedBackground, ENTRIES_KEY, STORAGE_KEY } from '../storage.js?v=5';
 import { clearRecentOffers } from '../ocr/cache.js';
 import { bankIcon } from '../canvas/bank-icons.js';
 import { scheduleRender } from '../canvas/export.js';
 import { showToast, updateMeta } from './feedback.js';
-import { selectTheme } from './themes.js?v=4';
-import { updateSettingsUI } from './settings.js?v=4';
+import { selectTheme } from './themes.js?v=5';
+import { updateSettingsUI } from './settings.js?v=5';
 
 function bankSelectMarkup(entry) {
   const bank = bankById(entry.bankId);
@@ -171,6 +171,8 @@ function bindEntries() {
       state.customBackground = null;
       state.entries = [];
       clearRecentOffers();
+      $('#retryOcr').hidden = true;
+      $('#retryOcr').onclick = null;
       state.settings = { ...DEFAULT_SETTINGS };
       state.cachedBlob = null;
       state.blobVersion = -1;
