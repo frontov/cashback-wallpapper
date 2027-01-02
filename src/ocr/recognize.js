@@ -1,5 +1,9 @@
+import { clusterOcrLines } from '../parser/spatial.js';
+import { extractPairsFromLine } from '../parser/rates.js?v=5';
+import { uid } from '../shared/text.js';
+
 import { makeCanvas } from '../shared/images.js';
-import { normalizeOcrText } from '../domain/labels.js?v=5';
+import { categoryKey, normalizeOcrText } from '../domain/labels.js?v=5';
 import { bankById } from '../domain/banks.js';
 import { dedupeEntries } from '../domain/categories.js?v=5';
 import { detectBank } from '../parser/bank-detection.js';
@@ -85,3 +89,41 @@ function mergeParsedResults(primary, secondary) {
 }
 
 export { recognizeScreenshot, rescueBankFromTiltedBrand, mergeParsedResults };
+
+// Infer one internal gap only when the surrounding rows match the parsed list.
+export function missingRow(rows, entries) {
+  const anchors = [];
+  for (const row of rows) {
+    const entry = entries[anchors.length];
+    const start = row.words.findIndex(word => /\d+%/u.test(word.text));
+    if (start < 0) continue;
+    const label = row.words.slice(start).map(word => word.text).join(' ');
+    if (categoryKey(label) !== categoryKey(entry.percent + '% ' + entry.category)) continue;
+    anchors.push(row.words[start]);
+    if (anchors.length === entries.length) break;
+  }
+  if (anchors.length !== entries.length || anchors.length < 3) return null;
+  const gaps = anchors.slice(1).map((a, i) => a.cy - anchors[i].cy);
+  const step = Math.min(...gaps);
+  const large = gaps.filter(gap => gap > step * 1.7 && gap < step * 2.3);
+  if (step <= 0 || large.length !== 1 || gaps.some(g => g !== large[0] && g > step * 1.2)) return null;
+  const index = gaps.indexOf(large[0]) + 1;
+  return { index, cy: anchors[index].cy - large[0] / 2, step, x: anchors[index].x0 };
+}
+
+export async function recoverMissingRow(worker, source, data, parsed) {
+  const gap = missingRow(clusterOcrLines(data), parsed.entries);
+  if (!gap) return parsed;
+  const x = Math.max(0, Math.round(gap.x - gap.step * 0.13));
+  const crop = makeCanvas(source.width * 0.89 - x, gap.step * 0.75);
+  const y = Math.round(gap.cy - crop.height / 2);
+  crop.getContext('2d').drawImage(source, -x, -y);
+  const result = await recognizeScreenshot(worker, crop, '7');
+  const line = normalizeOcrText(result.text || '').trim();
+  if (!/^\d{1,3}(?:[.,]\d+)?\s*%\s*\p{L}{3}/u.test(line) || line.split('%').length !== 2) return parsed;
+  const [pair] = extractPairsFromLine(line, 0, 1).pairs;
+  if (!pair || parsed.entries.some(e => categoryKey(e.category) === categoryKey(pair.category))) return parsed;
+  const entries = parsed.entries.slice();
+  entries.splice(gap.index, 0, { ...pair, id: uid(), bankId: parsed.bank.id });
+  return { ...parsed, entries, unmatchedRate: null };
+}

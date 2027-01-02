@@ -14,9 +14,9 @@ import { resetProgress, setOcrUiBusy, reportFileProgress, updateOcrProgress } fr
 import { fileKey, recentOffers, replaceRecentOffers } from './cache.js';
 import { runQueue } from './workers.js?v=5';
 import { preprocessForOcr } from './preprocess.js';
-import { recognizeScreenshot, rescueBankFromTiltedBrand, mergeParsedResults } from './recognize.js?v=5';
-import { reviewRows, reviewReasons } from './review.js';
-import { reviewImport } from '../ui/review.js';
+import { recoverMissingRow, recognizeScreenshot, rescueBankFromTiltedBrand, mergeParsedResults } from './recognize.js?v=6';
+import { expectedCategories, reviewRows, reviewReasons } from './review.js?v=6';
+import { reviewImport } from '../ui/review.js?v=6';
 
 async function handleOcrFiles(fileList) {
   if (state.ocrBusy) return;
@@ -62,7 +62,14 @@ async function handleOcrFiles(fileList) {
         const percentMentions = (
           normalizeOcrText(firstData.text || '').match(/\d{1,3}(?:[.,]\d{1,2})?\s*%/gu) || []
         ).length;
-        if (
+        const expected = expectedCategories(parsed);
+        if (expected && parsed.entries.length === expected - 1 && expected >= 4) {
+          try {
+            parsed = await recoverMissingRow(worker, prepared, firstData, parsed);
+          } catch (error) {
+            console.warn('Не удалось перечитать строку', error);
+          }
+        } else if (
           parsed.entries.length === 0 ||
           (percentMentions >= 3 && parsed.entries.length < percentMentions * 0.65)
         ) {

@@ -2,7 +2,7 @@ import { state } from './state.js';
 import { updateMeta } from './ui/feedback.js';
 import { loadStoredSettings, loadStoredEntries } from './storage.js?v=5';
 import { bindDialogs, showHelp, HELP_KEY } from './ui/dialogs.js?v=5';
-import { bindUpload } from './ui/upload.js?v=5';
+import { bindUpload } from './ui/upload.js?v=6';
 import { bindEntries, renderEntries } from './ui/entries.js?v=5';
 import { bindBackground, renderThemeGrid, restoreBackground, setLockDate } from './ui/themes.js?v=5';
 import { bindSettings, updateSettingsUI } from './ui/settings.js?v=5';

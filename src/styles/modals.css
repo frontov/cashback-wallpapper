@@ -264,3 +264,5 @@
 }
 #reviewDialog button[value="apply"] { background: #f5f6f7; color: #151619; }
 #reviewDialog .crop-actions { position: sticky; bottom: 0; background: #17181b; }
+#reviewDialog .review-rate { flex: 0 0 70px; text-align: right; }
+#reviewAdd { width: 100%; padding: 12px; color: var(--text); background: #303135; border-radius: 12px; border: 0; font: inherit; }
