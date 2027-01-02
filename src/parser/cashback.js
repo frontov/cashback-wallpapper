@@ -1,6 +1,6 @@
 import { normalizeSpace, uid } from '../shared/text.js';
 import { bankById } from '../domain/banks.js';
-import { dedupeEntries } from '../domain/categories.js?v=3';
+import { dedupeEntries } from '../domain/categories.js?v=4';
 import {
   normalizeOcrText,
   cleanLine,
@@ -8,11 +8,11 @@ import {
   normalizeCategory,
   categoryKey,
   isJunkCategory,
-} from '../domain/labels.js?v=3';
+} from '../domain/labels.js?v=4';
 import { detectBank } from './bank-detection.js';
 import { clusterOcrLines } from './spatial.js';
-import { extractPairsFromLine, parsePercentCell } from './rates.js?v=3';
-import { extractGridPairsFromOcr } from './grid.js?v=3';
+import { extractPairsFromLine, parsePercentCell } from './rates.js?v=4';
+import { extractGridPairsFromOcr } from './grid.js?v=4';
 
 function sectionLabel(section, category) {
   return section && categoryKey(category) !== categoryKey(section) ? `${section} · ${category}` : category;
@@ -65,6 +65,15 @@ function titledRows(rows) {
   return pairs;
 }
 
+// On Yandex Pay the labels share a left edge; the icon is separated by a gap.
+function yandexLabel(row) {
+  const words = row.words;
+  if (!/%/u.test(row.text)) return row.text;
+  const first = words.findIndex((word, i) => i > 0 && word.x0 - words[i - 1].x1 > row.avgH
+    && /\p{L}{3}/u.test(word.text) && words.slice(0, i).every(w => !/\p{L}{3}|%/u.test(w.text)));
+  return first > 0 ? words.slice(first).map(word => word.text).join(' ') : row.text;
+}
+
 function parseCashbackText(ocrText, data, filename = '') {
   const normalized = normalizeOcrText(ocrText);
   const rows = clusterOcrLines(data);
@@ -76,7 +85,8 @@ function parseCashbackText(ocrText, data, filename = '') {
     bankDetection.id = 'mts';
   }
   const bank = bankById(bankDetection.id);
-  const lines = sourceText.split('\n').map(cleanLine).filter(Boolean);
+  const text = bank.id === 'yandex' && rows.length ? normalizeOcrText(rows.map(yandexLabel).join('\n')) : sourceText;
+  const lines = text.split('\n').map(cleanLine).filter(Boolean);
   const partners = bank.id === 'ozon' ? lines.findIndex((line) => /выгода\s+от\s+партн/iu.test(line)) : -1;
   if (partners >= 0) lines.length = partners;
   if (bank.id === 'ozon') {
@@ -219,6 +229,7 @@ function parseCashbackText(ocrText, data, filename = '') {
     entries,
     text: normalized,
     lines,
+    unmatchedRate: !grid.detected && !cards.length ? pendingPercent : null,
     detectionScore: bankDetection.score,
   };
 }

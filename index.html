@@ -25,9 +25,9 @@
   <link rel="stylesheet" href="./src/styles/base.css">
   <link rel="stylesheet" href="./src/styles/sidebar.css">
   <link rel="stylesheet" href="./src/styles/preview.css">
-  <link rel="stylesheet" href="./src/styles/modals.css">
+  <link rel="stylesheet" href="./src/styles/modals.css?v=4">
   <link rel="stylesheet" href="./src/styles/responsive.css">
-  <link rel="stylesheet" href="./src/styles/editor.css?v=3">
+  <link rel="stylesheet" href="./src/styles/editor.css?v=4">
   <script type="module" src="./src/analytics.js"></script>
 </head>
 <body>
@@ -208,6 +208,19 @@
     <button class="help-start" id="helpStart" type="button" autofocus>Загрузить скриншоты</button>
   </dialog>
 
+  <dialog id="reviewDialog" class="ym-hide-content" aria-labelledby="reviewTitle">
+    <h2 id="reviewTitle"></h2>
+    <p id="reviewReason"></p>
+    <img id="reviewPhoto" alt="Исходный снимок">
+    <label>Банк <select id="reviewBank"></select></label>
+    <div id="reviewFields"></div>
+    <form method="dialog" class="crop-actions">
+      <button value="cancel">Отмена</button>
+      <button value="skip">Пропустить</button>
+      <button value="apply">Принять</button>
+    </form>
+  </dialog>
+
   <dialog id="cropDialog" class="ym-hide-content" aria-labelledby="cropTitle">
     <h2 id="cropTitle">Кадрирование фона</h2>
     <canvas id="cropPreview" width="430" height="932" tabindex="0" aria-label="Перемещайте фото пальцем или стрелками"></canvas>
@@ -242,6 +255,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=3"></script>
+  <script type="module" src="./src/main.js?v=4"></script>
 </body>
 </html>

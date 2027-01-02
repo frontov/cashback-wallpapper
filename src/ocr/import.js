@@ -2,19 +2,21 @@ import { els } from '../shared/dom.js';
 import { loadImageFile } from '../shared/images.js';
 import { pluralBanks, pluralCategories } from '../shared/text.js';
 import { state } from '../state.js';
-import { saveEntries } from '../storage.js?v=3';
+import { saveEntries } from '../storage.js?v=4';
 import { bankById } from '../domain/banks.js';
-import { dedupeEntries, isCashbackCategory } from '../domain/categories.js?v=3';
-import { normalizeOcrText } from '../domain/labels.js?v=3';
-import { parseCashbackText } from '../parser/cashback.js?v=3';
+import { dedupeEntries, isCashbackCategory } from '../domain/categories.js?v=4';
+import { normalizeOcrText } from '../domain/labels.js?v=4';
+import { parseCashbackText } from '../parser/cashback.js?v=4';
 import { scheduleRender } from '../canvas/export.js';
-import { renderEntries } from '../ui/entries.js?v=3';
+import { renderEntries } from '../ui/entries.js?v=4';
 import { showToast } from '../ui/feedback.js';
 import { resetProgress, setOcrUiBusy, reportFileProgress, updateOcrProgress } from './progress.js';
 import { fileKey, recentOffers, replaceRecentOffers } from './cache.js';
 import { runQueue } from './workers.js';
 import { preprocessForOcr } from './preprocess.js';
-import { recognizeScreenshot, rescueBankFromTiltedBrand, mergeParsedResults } from './recognize.js?v=3';
+import { recognizeScreenshot, rescueBankFromTiltedBrand, mergeParsedResults } from './recognize.js?v=4';
+import { reviewRows, reviewReasons } from './review.js';
+import { reviewImport } from '../ui/review.js';
 
 async function handleOcrFiles(fileList) {
   if (state.ocrBusy) return;
@@ -31,6 +33,7 @@ async function handleOcrFiles(fileList) {
   resetProgress(files);
   updateOcrProgress(1, 'Подготавливаем скриншоты', 'Первый запуск может занять немного больше времени.');
   const reports = [];
+  const reviews = [];
   const results = [];
   const batchOffers = new Map();
   const keys = [];
@@ -73,7 +76,11 @@ async function handleOcrFiles(fileList) {
         }
         const accepted = parsed.entries.filter(isCashbackCategory);
         results[i] = accepted;
-        if (keys[i] && accepted.length) {
+        const rows = reviewRows(parsed, accepted);
+        const reasons = reviewReasons(parsed, rows);
+        if (rows.length && reasons.length) {
+          reviews[i] = { rows, reasons, bankId: parsed.bank.id };
+        } else if (keys[i] && accepted.length) {
           batchOffers.set(keys[i], {
             entries: accepted,
             bank: parsed.bank.name,
@@ -112,6 +119,17 @@ async function handleOcrFiles(fileList) {
       await runQueue(pending.length, processQueue, () => nextFile < pending.length);
     }
     replaceRecentOffers(batchOffers);
+    for (let i = 0; i < reviews.length; i++) {
+      if (!reviews[i]) continue;
+      const checked = await reviewImport(files[i], reviews[i], i);
+      if (!checked) {
+        els.ocrSummary.hidden = false;
+        els.ocrSummary.textContent = 'Импорт отменён. Список сохранён.';
+        return;
+      }
+      results[i] = checked;
+      reports[i] = checked.length ? `${i + 1}. ${bankById(checked[0].bankId).name} · ${checked.length}` : `${i + 1}. Пропущен`;
+    }
     const allParsed = results.flat();
     if (!allParsed.length) {
       updateOcrProgress(100, 'Текст распознан', 'Категории не найдены — попробуйте другой скриншот.');

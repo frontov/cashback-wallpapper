@@ -1,11 +1,11 @@
 import { state } from './state.js';
 import { updateMeta } from './ui/feedback.js';
-import { loadStoredSettings, loadStoredEntries } from './storage.js?v=3';
+import { loadStoredSettings, loadStoredEntries } from './storage.js?v=4';
 import { bindDialogs, showHelp, HELP_KEY } from './ui/dialogs.js';
-import { bindUpload } from './ui/upload.js?v=3';
-import { bindEntries, renderEntries } from './ui/entries.js?v=3';
-import { bindBackground, renderThemeGrid, restoreBackground, setLockDate } from './ui/themes.js?v=3';
-import { bindSettings, updateSettingsUI } from './ui/settings.js?v=3';
+import { bindUpload } from './ui/upload.js?v=4';
+import { bindEntries, renderEntries } from './ui/entries.js?v=4';
+import { bindBackground, renderThemeGrid, restoreBackground, setLockDate } from './ui/themes.js?v=4';
+import { bindSettings, updateSettingsUI } from './ui/settings.js?v=4';
 import { bindDownloads } from './ui/download.js';
 import { prepareBackground, renderWallpaper } from './canvas/render.js';
 import { scheduleBlobCache, scheduleRender } from './canvas/export.js';

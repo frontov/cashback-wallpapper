@@ -237,3 +237,30 @@
   font-weight: 600;
 }
 #applyCrop { background: #f5f6f7; color: #151619; }
+
+#reviewDialog {
+  width: min(440px, 94vw);
+  max-height: 92dvh;
+  padding: 18px;
+  color: var(--text);
+  background: #17181b;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  font-size: 14px;
+}
+#reviewDialog::backdrop { background: #000b; }
+#reviewDialog h2 { margin: 0; font-size: 19px; }
+#reviewPhoto { display: block; width: 100%; height: 28dvh; object-fit: contain; margin-bottom: 12px; }
+#reviewDialog label { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+#reviewDialog input, #reviewDialog select {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  font-size: 16px;
+  border: 1px solid #47494c;
+  border-radius: 10px;
+  background: #24262a;
+  color: white;
+}
+#reviewDialog button[value="apply"] { background: #f5f6f7; color: #151619; }
+#reviewDialog .crop-actions { position: sticky; bottom: 0; background: #17181b; }

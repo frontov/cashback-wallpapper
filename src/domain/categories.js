@@ -1,5 +1,5 @@
 import { normalizeSpace } from '../shared/text.js';
-import { categoryKey, cleanCategoryPrefix, isEquationFragment } from './labels.js?v=3';
+import { categoryKey, cleanCategoryPrefix, isEquationFragment } from './labels.js?v=4';
 
 function isCashbackCategory(entry) {
   if (isEquationFragment(entry.category)) return false;
